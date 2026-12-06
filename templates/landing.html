@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CampusCare — Report. Track. Resolve.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  <style>
+    .landing-nav {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 18px 6%; background: rgba(6, 10, 23, 0.88); backdrop-filter: blur(16px); color: #fff;
+      border-bottom: 1px solid rgba(129, 140, 248, 0.16); position: sticky; top: 0; z-index: 40;
+    }
+    .landing-hero {
+      background:
+        radial-gradient(circle at 80% 18%, rgba(6, 182, 212, 0.3), transparent 46%),
+        radial-gradient(circle at 18% 78%, rgba(168, 85, 247, 0.32), transparent 50%),
+        linear-gradient(145deg, #060A17 0%, #16143C 55%, #1E255E 100%);
+      color: #FFFFFF; padding: 84px 6% 96px;
+    }
+    .landing-hero-grid {
+      max-width: 1240px; margin: 0 auto; display: grid;
+      grid-template-columns: 1.15fr 0.85fr; gap: 48px; align-items: center;
+    }
+    .hero-chip {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: rgba(99, 102, 241, 0.18); border: 1px solid rgba(167, 139, 250, 0.45);
+      color: #A5F3FC; padding: 6px 15px; border-radius: 999px; font-size: 0.76rem; font-weight: 800;
+      letter-spacing: 0.06em; margin-bottom: 20px;
+    }
+    .landing-section { max-width: 1240px; margin: 0 auto; padding: 72px 6%; }
+    .feature-card {
+      background: rgba(255, 255, 255, 0.92); border: 1px solid var(--border); border-radius: 20px;
+      padding: 28px; box-shadow: var(--shadow-md); transition: transform 0.22s ease, box-shadow 0.22s ease;
+    }
+    .feature-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-lg); }
+    @media (max-width: 900px) {
+      .landing-hero-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="landing-nav">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <div class="brand-mark">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+      </div>
+      <div>
+        <div class="brand-name">CampusCare</div>
+        <div class="brand-tagline">Report · Track · Resolve</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;">
+      <a href="{{ url_for('auth.login') }}" class="btn btn-outline btn-sm" style="background:transparent;color:#fff;border-color:rgba(255,255,255,0.25);">Sign In</a>
+      <a href="{{ url_for('auth.register') }}" class="btn btn-cyan btn-sm">Get Started</a>
+    </div>
+  </header>
+
+  <section class="landing-hero">
+    <div class="landing-hero-grid">
+      <div>
+        <div class="hero-chip">SMART CAMPUS OPERATIONS PLATFORM</div>
+        <h1 style="color:#FFFFFF;font-size:clamp(2.2rem, 4.2vw, 3.35rem);line-height:1.1;margin-bottom:18px;">
+          Resolve campus issues faster with <span style="background:linear-gradient(90deg,#22D3EE,#A78BFA);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">intelligent tracking</span>.
+        </h1>
+        <p style="color:#CBD5E1;font-size:1.06rem;max-width:560px;margin-bottom:32px;">
+          CampusCare connects students, faculty, and campus administration in one unified resolution hub — featuring instant AI categorization, duplicate detection, SLA tracking, and real-time analytics.
+        </p>
+        <div style="display:flex;flex-wrap:wrap;gap:14px;">
+          <a href="{{ url_for('auth.login', portal='student') }}" class="btn btn-primary">Student &amp; Faculty Portal</a>
+          <a href="{{ url_for('auth.login', portal='admin') }}" class="btn btn-cyan">Admin Command Center</a>
+          <a href="{{ url_for('auth.register') }}" class="btn btn-outline" style="background:rgba(255,255,255,0.08);color:#A5F3FC;border-color:rgba(167,139,250,0.45);">Create Account</a>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:18px;">
+        <div class="hero-3d-stage">
+          <canvas id="hero3dCanvas"></canvas>
+
+          <div class="hero-float-card card-top-left">
+            <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:0.08em;color:#22D3EE;font-weight:700;">AI Auto-Triage</div>
+            <div style="font-weight:700;margin-top:2px;">Instant Category &amp; Priority</div>
+          </div>
+
+          <div class="hero-float-card card-bottom-right">
+            <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:0.08em;color:#6EE7B7;font-weight:700;">Resolution Sync</div>
+            <div style="font-weight:700;margin-top:2px;">{{ resolved_count }} / {{ total_complaints }} Issues Closed</div>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;">
+          <div style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);padding:14px;border-radius:12px;">
+            <div style="font-size:1.55rem;font-weight:800;">{{ total_complaints }}</div>
+            <div style="font-size:0.74rem;color:#94A3B8;">Logged Issues</div>
+          </div>
+          <div style="background:rgba(6,182,212,0.16);border:1px solid rgba(34,211,238,0.28);padding:14px;border-radius:12px;">
+            <div style="font-size:1.55rem;font-weight:800;color:#22D3EE;">{{ resolved_count }}</div>
+            <div style="font-size:0.74rem;color:#CBD5E1;">Resolved</div>
+          </div>
+          <div style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);padding:14px;border-radius:12px;">
+            <div style="font-size:1.55rem;font-weight:800;">{{ dept_count }}</div>
+            <div style="font-size:0.74rem;color:#94A3B8;">Departments</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="landing-section">
+    <div style="text-align:center;max-width:640px;margin:0 auto 42px;">
+      <h2 style="font-size:1.75rem;margin-bottom:10px;">Built for Modern Campus Governance</h2>
+      <p style="color:var(--text-secondary);">Every complaint moves seamlessly from submission to department dispatch and verified resolution.</p>
+    </div>
+    <div class="grid-3">
+      <div class="feature-card tilt-3d" data-tilt-3d>
+        <div class="stat-icon cyan" style="margin-bottom:14px;">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        </div>
+        <h3 style="margin-bottom:8px;">1. Report in Seconds</h3>
+        <p style="color:var(--text-secondary);margin:0;">Students and faculty submit structured reports with building location, photo evidence, and live duplicate alerts.</p>
+      </div>
+      <div class="feature-card tilt-3d" data-tilt-3d>
+        <div class="stat-icon navy" style="margin-bottom:14px;">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+        </div>
+        <h3 style="margin-bottom:8px;">2. Track Every Milestone</h3>
+        <p style="color:var(--text-secondary);margin:0;">Visual progress steppers, real-time notifications, and complete audit logs keep reporters informed at every step.</p>
+      </div>
+      <div class="feature-card tilt-3d" data-tilt-3d>
+        <div class="stat-icon green" style="margin-bottom:14px;">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+        </div>
+        <h3 style="margin-bottom:8px;">3. Resolve with Analytics</h3>
+        <p style="color:var(--text-secondary);margin:0;">Administrators dispatch departments, monitor SLA turnaround times, export CSV reports, and analyze trends.</p>
+      </div>
+    </div>
+  </section>
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/hero3d.js') }}"></script>
+</body>
+</html>

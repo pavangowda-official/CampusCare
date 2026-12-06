@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import status_badge, priority_badge %}
+
+{% block title %}Student Dashboard{% endblock %}
+{% block page_heading %}Student Dashboard{% endblock %}
+{% block page_subheading %}Personal campus reporting workspace · {{ current_user.department_or_course }}{% endblock %}
+
+{% block content %}
+<div class="welcome-banner">
+  <div>
+    <div class="welcome-chip">Student Workspace · {{ current_user.campus_id_number or 'Verified' }}</div>
+    <h2 style="color:#FFFFFF;font-size:1.65rem;margin-bottom:6px;">Welcome back, {{ current_user.full_name }}!</h2>
+    <p style="color:#CBD5E1;margin:0;max-width:560px;font-size:0.92rem;">
+      Report campus maintenance, Wi-Fi, hostel, or classroom issues in seconds and track every resolution step in real time.
+    </p>
+  </div>
+  <div style="display:flex;gap:12px;flex-wrap:wrap;">
+    <a href="{{ url_for('complaints.new_complaint') }}" class="btn btn-cyan">+ Report New Issue</a>
+    <a href="{{ url_for('complaints.list_complaints') }}" class="btn btn-outline" style="background:rgba(255,255,255,0.12);color:#FFFFFF;border-color:rgba(255,255,255,0.28);">View My History</a>
+  </div>
+</div>
+
+<div class="stats-grid">
+  <div class="stat-card">
+    <div>
+      <div class="stat-label">Total Submitted</div>
+      <div class="stat-value">{{ stats.total }}</div>
+      <div class="stat-meta">All campus reports</div>
+    </div>
+    <div class="stat-icon navy">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div>
+      <div class="stat-label">Pending Review</div>
+      <div class="stat-value">{{ stats.pending }}</div>
+      <div class="stat-meta">Awaiting triage</div>
+    </div>
+    <div class="stat-icon amber">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div>
+      <div class="stat-label">In Progress</div>
+      <div class="stat-value">{{ stats.in_progress }}</div>
+      <div class="stat-meta">Acknowledged &amp; active</div>
+    </div>
+    <div class="stat-icon cyan">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4"/><path d="m16.2 7.8 2.9-2.9"/><path d="M18 12h4"/><path d="m16.2 16.2 2.9 2.9"/><path d="M12 18v4"/><path d="m4.9 19.1 2.9-2.9"/><path d="M2 12h4"/><path d="m4.9 4.9 2.9 2.9"/></svg>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div>
+      <div class="stat-label">Resolved</div>
+      <div class="stat-value">{{ stats.resolved }}</div>
+      <div class="stat-meta">Completed &amp; verified</div>
+    </div>
+    <div class="stat-icon green">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+    </div>
+  </div>
+</div>
+
+<div class="grid-2-1">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">Recent Complaint Activity</div>
+        <div style="font-size:0.78rem;color:var(--text-muted);">Track your latest campus problem reports</div>
+      </div>
+      <a href="{{ url_for('complaints.list_complaints') }}" class="btn btn-outline btn-sm">View All</a>
+    </div>
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Ticket</th>
+            <th>Issue</th>
+            <th>Priority</th>
+            <th>Status</th>
+            <th>Updated</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if recent_complaints %}
+            {% for c in recent_complaints %}
+            <tr>
+              <td><a href="{{ url_for('complaints.detail', complaint_id=c.id) }}" class="ticket-id">{{ c.ticket_code }}</a></td>
+              <td>
+                <a href="{{ url_for('complaints.detail', complaint_id=c.id) }}" style="font-weight:700;color:var(--text-primary);display:block;">{{ c.title|truncate(45) }}</a>
+                <span style="font-size:0.76rem;color:var(--text-muted);">{{ c.category }} · {{ c.location }}</span>
+              </td>
+              <td>{{ priority_badge(c.priority) }}</td>
+              <td>{{ status_badge(c.status) }}</td>
+              <td style="font-size:0.8rem;color:var(--text-muted);white-space:nowrap;">{{ c.updated_at|timeago }}</td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td colspan="5" style="text-align:center;padding:34px;color:var(--text-muted);">
+                No complaints submitted yet. <a href="{{ url_for('complaints.new_complaint') }}">Report your first issue</a>.
+              </td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:20px;">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">My Resolution Pulse</div>
+      </div>
+      <div class="card-body">
+        <div style="height:210px;position:relative;">
+          <canvas id="userStatusChart"
+            data-pending="{{ stats.pending }}"
+            data-progress="{{ stats.in_progress }}"
+            data-resolved="{{ stats.resolved }}"
+            data-rejected="{{ stats.rejected }}"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Recent Notifications</div>
+        <a href="{{ url_for('complaints.notifications') }}" style="font-size:0.8rem;font-weight:700;">All</a>
+      </div>
+      <div class="card-body" style="padding:12px 18px;">
+        {% if recent_notifications %}
+          <div style="display:grid;gap:12px;">
+            {% for n in recent_notifications %}
+              <div style="padding-bottom:10px;border-bottom:1px solid var(--border);">
+                <div style="font-size:0.84rem;font-weight:700;color:var(--text-primary);">{{ n.title }}</div>
+                <div style="font-size:0.78rem;color:var(--text-secondary);">{{ n.message|truncate(90) }}</div>
+                <div style="font-size:0.7rem;color:var(--text-muted);margin-top:3px;">{{ n.created_at|timeago }}</div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div style="text-align:center;padding:18px;color:var(--text-muted);font-size:0.84rem;">You are all caught up!</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% include "components/ai_chatbot.html" %}
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/analytics.js') }}"></script>
+<script src="{{ url_for('static', filename='js/assistant.js') }}"></script>
+{% endblock %}

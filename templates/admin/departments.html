@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Departments{% endblock %}
+{% block page_heading %}Campus Departments &amp; Workload{% endblock %}
+{% block page_subheading %}Monitor department SLAs, active queues, and resolution efficiency{% endblock %}
+
+{% block content %}
+<div class="grid-2-1">
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px;align-content:start;">
+    {% for item in dept_cards %}
+      {% set d = item.dept %}
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <span class="ticket-id">{{ d.code }}</span>
+            <div class="card-title" style="margin-top:6px;">{{ d.name }}</div>
+          </div>
+          <span class="badge prio-medium">SLA {{ d.sla_hours }}h</span>
+        </div>
+        <div class="card-body" style="font-size:0.85rem;">
+          <p style="margin-top:0;color:var(--text-secondary);min-height:38px;">{{ d.description or 'Campus maintenance division.' }}</p>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;padding:12px;background:var(--surface-subtle);border-radius:10px;margin-bottom:12px;border:1px solid var(--border);">
+            <div><div style="font-weight:800;font-size:1.15rem;color:var(--text-primary);">{{ item.total }}</div><div style="font-size:0.7rem;color:var(--text-muted);">Assigned</div></div>
+            <div><div style="font-weight:800;font-size:1.15rem;color:var(--warning);">{{ item.active }}</div><div style="font-size:0.7rem;color:var(--text-muted);">Active</div></div>
+            <div><div style="font-weight:800;font-size:1.15rem;color:var(--success);">{{ item.resolved }}</div><div style="font-size:0.7rem;color:var(--text-muted);">Resolved</div></div>
+          </div>
+          <div style="font-size:0.78rem;color:var(--text-muted);">
+            <div><strong>Head:</strong> {{ d.head_name }}</div>
+            <div><strong>Email:</strong> {{ d.contact_email }}</div>
+            <div><strong>Avg Turnaround:</strong> {{ item.avg_hours }} hrs</div>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+
+  <div>
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Add New Department</div>
+      </div>
+      <div class="card-body">
+        <form method="POST" action="{{ url_for('admin.departments') }}" novalidate>
+          {{ form.hidden_tag() }}
+          <div class="form-group">
+            <label class="form-label" for="name">Department Name</label>
+            {{ form.name(class="form-control", id="name", placeholder="e.g. HVAC & Refrigeration") }}
+            {% for err in form.name.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="code">Short Code</label>
+              {{ form.code(class="form-control", id="code", placeholder="HVAC") }}
+              {% for err in form.code.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="sla_hours">SLA Hours</label>
+              {{ form.sla_hours(class="form-control", id="sla_hours", placeholder="24") }}
+              {% for err in form.sla_hours.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="head_name">Department Head</label>
+            {{ form.head_name(class="form-control", id="head_name") }}
+            {% for err in form.head_name.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="contact_email">Contact Email</label>
+            {{ form.contact_email(class="form-control", id="contact_email") }}
+            {% for err in form.contact_email.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="description">Description</label>
+            {{ form.description(class="form-control", id="description", rows="3") }}
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%;">Create Department</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

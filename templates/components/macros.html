@@ -1,0 +1,41 @@
+{% macro status_badge(status) %}
+  {% set slug = status|lower|replace(' ', '-') %}
+  <span class="badge badge-{{ slug }}">
+    <span style="width:6px;height:6px;border-radius:50%;background:currentColor;"></span>
+    {{ status }}
+  </span>
+{% endmacro %}
+
+{% macro priority_badge(priority) %}
+  <span class="badge prio-{{ priority|lower }}">{{ priority }}</span>
+{% endmacro %}
+
+{% macro complaint_stepper(complaint) %}
+  {% set step = complaint.progress_step %}
+  {% set is_rejected = complaint.status == 'Rejected' %}
+  <div class="stepper">
+    <div class="step-node {{ 'completed' if step > 1 else 'current' }}">
+      <div class="step-num">1</div>
+      <div class="step-label">Pending</div>
+    </div>
+    <div class="step-node {{ 'completed' if step > 2 else ('current' if step == 2 else '') }}">
+      <div class="step-num">2</div>
+      <div class="step-label">{{ 'Assigned' if complaint.status == 'Assigned' else 'Acknowledged' }}</div>
+    </div>
+    <div class="step-node {{ 'completed' if step > 3 else ('current' if step == 3 else '') }}">
+      <div class="step-num">3</div>
+      <div class="step-label">In Progress</div>
+    </div>
+    {% if is_rejected %}
+      <div class="step-node rejected">
+        <div class="step-num">✕</div>
+        <div class="step-label">Rejected</div>
+      </div>
+    {% else %}
+      <div class="step-node {{ 'current' if complaint.status == 'Resolved' else '' }}">
+        <div class="step-num">✓</div>
+        <div class="step-label">Resolved</div>
+      </div>
+    {% endif %}
+  </div>
+{% endmacro %}

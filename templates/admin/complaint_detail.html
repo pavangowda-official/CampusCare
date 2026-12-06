@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import status_badge, priority_badge, complaint_stepper %}
+
+{% block title %}Manage {{ complaint.ticket_code }}{% endblock %}
+{% block page_heading %}Manage Complaint · {{ complaint.ticket_code }}{% endblock %}
+{% block page_subheading %}Triage, assign department, update status, and notify reporter{% endblock %}
+
+{% block content %}
+<div style="margin-bottom:16px;">
+  <a href="{{ url_for('admin.complaints') }}" class="btn btn-outline btn-sm">← Back to All Complaints</a>
+</div>
+
+<div class="grid-2-1">
+  <div style="display:flex;flex-direction:column;gap:22px;">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <span class="ticket-id">{{ complaint.ticket_code }}</span>
+            {{ status_badge(complaint.status) }}
+            {{ priority_badge(complaint.priority) }}
+            {% if complaint.duplicate_of %}
+              <span class="badge badge-pending">Possible Duplicate of {{ complaint.duplicate_of.ticket_code }}</span>
+            {% endif %}
+          </div>
+          <h2 style="font-size:1.3rem;margin-top:8px;">{{ complaint.title }}</h2>
+        </div>
+      </div>
+      <div class="card-body">
+        {{ complaint_stepper(complaint) }}
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:20px 0;padding:14px;background:var(--surface-subtle);border-radius:10px;border:1px solid var(--border);font-size:0.85rem;">
+          <div><span style="color:var(--text-muted);display:block;font-size:0.74rem;">Reporter</span><strong>{{ complaint.reporter.full_name }} ({{ complaint.reporter.role_label }})</strong></div>
+          <div><span style="color:var(--text-muted);display:block;font-size:0.74rem;">Reporter Email</span><strong>{{ complaint.reporter.email }}</strong></div>
+          <div><span style="color:var(--text-muted);display:block;font-size:0.74rem;">Category &amp; Building</span><strong>{{ complaint.category }} · {{ complaint.location }}</strong></div>
+          <div><span style="color:var(--text-muted);display:block;font-size:0.74rem;">Submitted On</span><strong>{{ complaint.created_at|fmt_dt }}</strong></div>
+        </div>
+
+        <h3 style="font-size:0.95rem;margin-bottom:8px;">Description</h3>
+        <p style="margin-top:0;white-space:pre-line;color:var(--text-primary);">{{ complaint.description }}</p>
+
+        {% if complaint.ai_suggested_category %}
+          <div style="font-size:0.8rem;color:var(--text-muted);margin-top:12px;">
+            AI Triage Hint: Suggested <strong>{{ complaint.ai_suggested_category }}</strong> ({{ complaint.ai_suggested_priority }} priority)
+          </div>
+        {% endif %}
+
+        {% if complaint.image_filename %}
+          <div style="margin-top:18px;">
+            <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:8px;">Uploaded Image Evidence</div>
+            <a href="{{ url_for('complaints.uploaded_file', filename=complaint.image_filename) }}" target="_blank">
+              <img src="{{ url_for('complaints.uploaded_file', filename=complaint.image_filename) }}" alt="Complaint evidence" style="max-width:100%;max-height:340px;border-radius:12px;border:1px solid var(--border);" />
+            </a>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if similar_complaints %}
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Potential Similar / Duplicate Complaints</div>
+      </div>
+      <div class="card-body" style="padding:14px 20px;">
+        <div style="display:grid;gap:10px;">
+          {% for sim in similar_complaints %}
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:var(--warning-bg);border-radius:8px;">
+              <div>
+                <a href="{{ url_for('admin.complaint_detail', complaint_id=sim.id) }}" class="ticket-id">{{ sim.ticket_code }}</a>
+                <strong style="margin-left:8px;">{{ sim.title }}</strong>
+                <div style="font-size:0.76rem;color:var(--text-secondary);">{{ sim.location }} · {{ sim.status }}</div>
+              </div>
+              <span class="badge badge-pending">{{ sim.similarity }}% Match</span>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Complaint Audit History</div>
+      </div>
+      <div class="card-body">
+        <div class="timeline">
+          {% for h in complaint.history %}
+            <div class="timeline-item">
+              <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <strong>{{ h.new_status }}</strong>
+                <span style="font-size:0.75rem;color:var(--text-muted);">{{ h.created_at|fmt_dt }}</span>
+              </div>
+              {% if h.remarks %}<div style="font-size:0.84rem;color:var(--text-secondary);margin-top:3px;">{{ h.remarks }}</div>{% endif %}
+              {% if h.changed_by %}<div style="font-size:0.74rem;color:var(--text-muted);">By {{ h.changed_by.full_name }}</div>{% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="card" style="position:sticky;top:90px;">
+      <div class="card-header" style="background:var(--grad-hero);color:#fff;">
+        <div class="card-title" style="color:#fff;">Resolution &amp; Dispatch Controls</div>
+      </div>
+      <div class="card-body">
+        <form method="POST" action="{{ url_for('admin.complaint_detail', complaint_id=complaint.id) }}" novalidate>
+          {{ form.hidden_tag() }}
+          <div class="form-group">
+            <label class="form-label" for="status">Workflow Status</label>
+            {{ form.status(class="form-select", id="status") }}
+            {% for err in form.status.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="priority">Priority</label>
+            {{ form.priority(class="form-select", id="priority") }}
+            {% for err in form.priority.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="department_id">Assign Department</label>
+            {{ form.department_id(class="form-select", id="department_id") }}
+            {% for err in form.department_id.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="assigned_faculty_id">Assign Faculty Member</label>
+            {{ form.assigned_faculty_id(class="form-select", id="assigned_faculty_id") }}
+            {% for err in form.assigned_faculty_id.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="resolution_remarks">Resolution Remarks / Update Note</label>
+            {{ form.resolution_remarks(class="form-control", id="resolution_remarks", rows="4", placeholder="Enter technician notes, action taken, or reason for rejection...") }}
+            {% for err in form.resolution_remarks.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+          </div>
+
+          <button type="submit" class="btn btn-cyan" style="width:100%;">Update &amp; Notify Reporter</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

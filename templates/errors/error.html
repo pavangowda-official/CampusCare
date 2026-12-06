@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ code }} — {{ title }} | CampusCare</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body style="display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px;">
+  <div class="card" style="max-width:480px;width:100%;text-align:center;padding:38px 28px;">
+    <div style="font-size:3.2rem;font-weight:800;color:var(--navy-900);line-height:1;">{{ code }}</div>
+    <h1 style="font-size:1.35rem;margin:10px 0 8px;">{{ title }}</h1>
+    <p style="color:var(--text-secondary);margin-bottom:24px;">{{ message }}</p>
+    <a href="{{ url_for('auth.index') }}" class="btn btn-primary">Return to CampusCare</a>
+  </div>
+</body>
+</html>

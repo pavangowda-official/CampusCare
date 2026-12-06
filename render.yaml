@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: campuscare
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn --workers 2 --threads 4 --bind 0.0.0.0:$PORT wsgi:app
+    healthCheckPath: /healthz
+    disk:
+      name: campuscare-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: CAMPUSCARE_ENV
+        value: production
+      - key: CAMPUSCARE_DATA_DIR
+        value: /var/data
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      - key: CAMPUSCARE_SECRET_KEY
+        generateValue: true
+      - key: PYTHON_VERSION
+        value: "3.12.8"

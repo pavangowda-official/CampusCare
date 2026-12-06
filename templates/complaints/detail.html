@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import status_badge, priority_badge, complaint_stepper %}
+
+{% block title %}{{ complaint.ticket_code }} — Complaint Tracking{% endblock %}
+{% block page_heading %}Complaint Tracker · {{ complaint.ticket_code }}{% endblock %}
+{% block page_subheading %}Live status progression and department updates{% endblock %}
+
+{% block content %}
+<div style="margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+  <a href="{{ url_for('complaints.list_complaints') }}" class="btn btn-outline btn-sm">← Back to My Complaints</a>
+  <div style="display:flex;gap:8px;">
+    <button type="button" class="btn btn-outline btn-sm" data-copy-text="{{ complaint.ticket_code }}">Copy Ticket ID</button>
+  </div>
+</div>
+
+<div class="ticket-pass" style="margin-bottom:20px;" data-tilt-3d>
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+    <div>
+      <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.1em;color:#22D3EE;font-weight:700;">CampusCare Verified Digital Pass</div>
+      <div style="font-size:1.25rem;font-weight:800;margin-top:4px;">{{ complaint.ticket_code }} · {{ complaint.category }}</div>
+      <div style="font-size:0.82rem;color:#CBD5E1;margin-top:2px;">{{ complaint.location }}</div>
+    </div>
+    <div style="text-align:right;">
+      <div style="font-size:0.74rem;color:#94A3B8;">SLA Target</div>
+      <div style="font-size:1.1rem;font-weight:800;color:#22D3EE;">
+        {{ (complaint.department.sla_hours|string ~ ' Hours') if complaint.department else 'Standard 24h' }}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:22px;">
+  <div class="card-header">
+    <div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <span class="ticket-id">{{ complaint.ticket_code }}</span>
+        {{ status_badge(complaint.status) }}
+        {{ priority_badge(complaint.priority) }}
+      </div>
+      <h2 style="font-size:1.35rem;margin-top:8px;">{{ complaint.title }}</h2>
+    </div>
+  </div>
+  <div class="card-body">
+    <div style="font-size:0.78rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted);font-weight:700;margin-bottom:8px;">Resolution Progress</div>
+    {{ complaint_stepper(complaint) }}
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px;padding:16px;background:var(--surface-subtle);border-radius:12px;border:1px solid var(--border);">
+      <div>
+        <div style="font-size:0.74rem;color:var(--text-muted);font-weight:600;">Created Date</div>
+        <div style="font-weight:700;font-size:0.88rem;">{{ complaint.created_at|fmt_dt }}</div>
+      </div>
+      <div>
+        <div style="font-size:0.74rem;color:var(--text-muted);font-weight:600;">Last Updated</div>
+        <div style="font-weight:700;font-size:0.88rem;">{{ complaint.updated_at|fmt_dt }}</div>
+      </div>
+      <div>
+        <div style="font-size:0.74rem;color:var(--text-muted);font-weight:600;">Category &amp; Building</div>
+        <div style="font-weight:700;font-size:0.88rem;">{{ complaint.category }} · {{ complaint.location }}</div>
+      </div>
+      <div>
+        <div style="font-size:0.74rem;color:var(--text-muted);font-weight:600;">Assigned Department</div>
+        <div style="font-weight:700;font-size:0.88rem;">
+          {{ complaint.department.name if complaint.department else 'Awaiting Assignment' }}
+          {% if complaint.assigned_faculty %}
+            <div style="font-size:0.76rem;color:var(--indigo-600);margin-top:2px;">Faculty: {{ complaint.assigned_faculty.full_name }}</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Problem Description &amp; Evidence</div>
+    </div>
+    <div class="card-body">
+      <p style="margin-top:0;white-space:pre-line;color:var(--text-primary);">{{ complaint.description }}</p>
+
+      {% if complaint.resolution_remarks %}
+        <div class="alert alert-info" style="margin-top:16px;display:block;">
+          <div style="font-weight:700;margin-bottom:4px;">Official Resolution / Admin Remarks</div>
+          <div>{{ complaint.resolution_remarks }}</div>
+        </div>
+      {% endif %}
+
+      {% if complaint.image_filename %}
+        <div style="margin-top:18px;">
+          <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:8px;">Uploaded Attachment</div>
+          {% if complaint.is_pdf_attachment %}
+            <a href="{{ url_for('complaints.uploaded_file', filename=complaint.image_filename) }}" target="_blank" class="btn btn-outline btn-sm">
+              View / Download PDF Attachment
+            </a>
+          {% else %}
+            <a href="{{ url_for('complaints.uploaded_file', filename=complaint.image_filename) }}" target="_blank">
+              <img src="{{ url_for('complaints.uploaded_file', filename=complaint.image_filename) }}" alt="Complaint evidence" style="max-width:100%;max-height:320px;border-radius:12px;border:1px solid var(--border);" />
+            </a>
+          {% endif %}
+        </div>
+      {% endif %}
+
+      {% if complaint.user_id == current_user.id and complaint.status == 'Resolved' %}
+        <div style="margin-top:22px;padding-top:18px;border-top:1px solid var(--border);">
+          <h3 style="font-size:1rem;margin-bottom:10px;">Resolution Feedback</h3>
+          {% if complaint.feedback_rating %}
+            <div class="alert alert-success" style="display:block;">
+              <div><strong>Rated {{ complaint.feedback_rating }} / 5 ★</strong> · {{ complaint.feedback_at|fmt_dt }}</div>
+              {% if complaint.feedback_comment %}<div style="margin-top:4px;">{{ complaint.feedback_comment }}</div>{% endif %}
+            </div>
+          {% else %}
+            <form method="POST" action="{{ url_for('complaints.submit_feedback', complaint_id=complaint.id) }}" novalidate>
+              {{ feedback_form.hidden_tag() }}
+              <div class="form-group">
+                <label class="form-label" for="rating">How satisfied are you with the resolution?</label>
+                {{ feedback_form.rating(class="form-select", id="rating") }}
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="comment">Additional Comments (Optional)</label>
+                {{ feedback_form.comment(class="form-control", id="comment", rows="2", placeholder="Share feedback on response speed or quality...") }}
+              </div>
+              <button type="submit" class="btn btn-cyan btn-sm">Submit Feedback</button>
+            </form>
+          {% endif %}
+        </div>
+      {% endif %}
+
+      {% if complaint.user_id == current_user.id and complaint.status in ('Resolved', 'Rejected') %}
+        <div style="margin-top:22px;padding-top:18px;border-top:1px solid var(--border);">
+          <h3 style="font-size:1rem;margin-bottom:6px;">Issue Still Persisting?</h3>
+          <p style="font-size:0.84rem;color:var(--text-secondary);margin-top:0;">Reopen this ticket if the problem was not fixed or needs re-evaluation.</p>
+          <form method="POST" action="{{ url_for('complaints.reopen_complaint', complaint_id=complaint.id) }}" novalidate>
+            {{ reopen_form.hidden_tag() }}
+            <div class="form-group">
+              {{ reopen_form.reason(class="form-control", rows="2", placeholder="Explain why this complaint should be reopened (min 8 chars)...") }}
+            </div>
+            <button type="submit" class="btn btn-danger-soft btn-sm">Reopen Complaint</button>
+          </form>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Status Audit Timeline</div>
+    </div>
+    <div class="card-body">
+      <div class="timeline">
+        {% for h in complaint.history %}
+          <div class="timeline-item">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong style="color:var(--navy-900);font-size:0.9rem;">{{ h.new_status }}</strong>
+              <span style="font-size:0.74rem;color:var(--text-muted);">{{ h.created_at|fmt_dt }}</span>
+            </div>
+            {% if h.remarks %}
+              <div style="font-size:0.84rem;color:var(--text-secondary);margin-top:3px;">{{ h.remarks }}</div>
+            {% endif %}
+            {% if h.changed_by %}
+              <div style="font-size:0.74rem;color:var(--text-muted);margin-top:2px;">Updated by {{ h.changed_by.full_name }} ({{ h.changed_by.role_label }})</div>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

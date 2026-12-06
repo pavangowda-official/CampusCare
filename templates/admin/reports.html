@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}Reports & Backups{% endblock %}
+{% block page_heading %}Executive Reports &amp; SQLite Backups{% endblock %}
+{% block page_subheading %}Generate branded PDF reports, CSV exports, department &amp; monthly summaries, and database backups{% endblock %}
+
+{% block content %}
+<div class="grid-3" style="margin-bottom:24px;">
+  <div class="card tilt-3d" data-tilt-3d>
+    <div class="card-body">
+      <div class="stat-icon navy" style="margin-bottom:14px;">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+      </div>
+      <h3 style="margin-bottom:6px;">Executive Campus Report</h3>
+      <p style="color:var(--text-secondary);font-size:0.86rem;margin-bottom:16px;">Full CampusCare branded PDF or CSV export of all complaints, resolution rates, and SLA metrics.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <a href="{{ url_for('admin.export_pdf_report', report_type='overall') }}" class="btn btn-primary btn-sm">Download PDF</a>
+        <a href="{{ url_for('admin.export_complaints_csv') }}" class="btn btn-outline btn-sm">Download CSV</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="card tilt-3d" data-tilt-3d>
+    <div class="card-body">
+      <div class="stat-icon cyan" style="margin-bottom:14px;">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/></svg>
+      </div>
+      <h3 style="margin-bottom:6px;">Department-Wise PDF Report</h3>
+      <p style="color:var(--text-secondary);font-size:0.86rem;margin-bottom:12px;">Generate a PDF for all departments or pick a specific department below.</p>
+      <form method="GET" action="{{ url_for('admin.export_pdf_report') }}" style="display:flex;gap:8px;">
+        <input type="hidden" name="report_type" value="department" />
+        <select name="department_id" class="form-select" style="padding:7px 10px;font-size:0.82rem;">
+          <option value="">All Departments</option>
+          {% for d in departments %}
+            <option value="{{ d.id }}">{{ d.name }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-cyan btn-sm">PDF</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="card tilt-3d" data-tilt-3d>
+    <div class="card-body">
+      <div class="stat-icon violet" style="margin-bottom:14px;">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>
+      </div>
+      <h3 style="margin-bottom:6px;">SQLite Database Backup</h3>
+      <p style="color:var(--text-secondary);font-size:0.86rem;margin-bottom:16px;">Create an atomic online SQLite backup snapshot in <code>backups/</code> and download it safely.</p>
+      <form method="POST" action="{{ url_for('admin.download_backup') }}" style="margin:0;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <button type="submit" class="btn btn-primary btn-sm">Create &amp; Download .db Backup</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Department-Wise Performance Summary</div>
+    </div>
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr><th>Department</th><th>Total</th><th>Open</th><th>Resolved</th><th>Overdue</th><th>Avg / SLA</th><th>PDF</th></tr>
+        </thead>
+        <tbody>
+          {% for r in dept_rows %}
+          <tr>
+            <td><strong>{{ r.department.name }}</strong><div style="font-size:0.74rem;color:var(--text-muted);">{{ r.department.code }}</div></td>
+            <td>{{ r.total }}</td>
+            <td>{{ r.open }}</td>
+            <td><span class="badge badge-resolved">{{ r.resolved }}</span></td>
+            <td>{% if r.overdue > 0 %}<span class="badge badge-rejected">{{ r.overdue }}</span>{% else %}0{% endif %}</td>
+            <td style="font-size:0.82rem;">{{ r.avg_hours }}h / {{ r.department.sla_hours }}h</td>
+            <td><a href="{{ url_for('admin.export_pdf_report', report_type='department', department_id=r.department.id) }}" class="btn btn-outline btn-sm">PDF</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Monthly Performance Breakdown</div>
+    </div>
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr><th>Month</th><th>Submitted</th><th>Open</th><th>Resolved</th><th>Avg Resolution</th><th>PDF</th></tr>
+        </thead>
+        <tbody>
+          {% for m in monthly_rows %}
+          <tr>
+            <td><strong>{{ m.month_label }}</strong></td>
+            <td>{{ m.total }}</td>
+            <td>{{ m.open }}</td>
+            <td><span class="badge badge-resolved">{{ m.resolved }}</span></td>
+            <td>{{ m.avg_hours }}h</td>
+            <td><a href="{{ url_for('admin.export_pdf_report', report_type='monthly', month=m.month_key) }}" class="btn btn-outline btn-sm">PDF</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

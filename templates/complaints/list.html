@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import status_badge, priority_badge %}
+
+{% block title %}My Complaints{% endblock %}
+{% block page_heading %}My Complaints{% endblock %}
+{% block page_subheading %}Complete history and live status of your submitted campus issues{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">Complaint History ({{ complaints|length }})</div>
+    <a href="{{ url_for('complaints.new_complaint') }}" class="btn btn-cyan btn-sm">+ Report New Issue</a>
+  </div>
+
+  <form method="GET" action="{{ url_for('complaints.list_complaints') }}" class="filter-bar">
+    <input type="text" name="q" value="{{ search_q }}" class="form-control" placeholder="Search ticket ID, title, location..." style="min-width:230px;flex:1;" />
+    <select name="status" class="form-select">
+      <option value="">All Statuses</option>
+      {% for s in statuses %}
+        <option value="{{ s }}" {{ 'selected' if status_filter == s }}>{{ s }}</option>
+      {% endfor %}
+    </select>
+    <select name="category" class="form-select">
+      <option value="">All Categories</option>
+      {% for cat in categories %}
+        <option value="{{ cat }}" {{ 'selected' if category_filter == cat }}>{{ cat }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+    {% if status_filter or category_filter or search_q %}
+      <a href="{{ url_for('complaints.list_complaints') }}" class="btn btn-outline btn-sm">Reset</a>
+    {% endif %}
+  </form>
+
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Ticket ID</th>
+          <th>Title &amp; Location</th>
+          <th>Category</th>
+          <th>Priority</th>
+          <th>Status</th>
+          <th>Department</th>
+          <th>Last Updated</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% if complaints %}
+          {% for c in complaints %}
+          <tr>
+            <td><a href="{{ url_for('complaints.detail', complaint_id=c.id) }}" class="ticket-id">{{ c.ticket_code }}</a></td>
+            <td>
+              <a href="{{ url_for('complaints.detail', complaint_id=c.id) }}" style="font-weight:700;color:var(--text-primary);display:block;">{{ c.title }}</a>
+              <span style="font-size:0.76rem;color:var(--text-muted);">{{ c.location }}</span>
+            </td>
+            <td>{{ c.category }}</td>
+            <td>{{ priority_badge(c.priority) }}</td>
+            <td>{{ status_badge(c.status) }}</td>
+            <td style="font-size:0.84rem;">{{ c.department.name if c.department else 'Pending Assignment' }}</td>
+            <td style="font-size:0.8rem;color:var(--text-muted);white-space:nowrap;">{{ c.updated_at|fmt_dt }}</td>
+            <td>
+              <a href="{{ url_for('complaints.detail', complaint_id=c.id) }}" class="btn btn-outline btn-sm">Track</a>
+            </td>
+          </tr>
+          {% endfor %}
+        {% else %}
+          <tr>
+            <td colspan="8" style="text-align:center;padding:42px;color:var(--text-muted);">
+              No matching complaints found.
+            </td>
+          </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

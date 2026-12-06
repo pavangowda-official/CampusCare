@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="csrf-token" content="{{ csrf_token() }}" />
+  <title>{% block title %}CampusCare{% endblock %} — Report. Track. Resolve.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+  <div class="page-progress-bar" aria-hidden="true"></div>
+  <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-mark">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">CampusCare</span>
+          <span class="brand-tagline">Report · Track · Resolve</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        {% if current_user.role == 'admin' %}
+          <div class="nav-section-label">Administration</div>
+          <a href="{{ url_for('admin.dashboard') }}" class="nav-item {{ 'active' if request.endpoint == 'admin.dashboard' }}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+            Admin Overview
+          </a>
+          <a href="{{ url_for('admin.complaints') }}" class="nav-item {{ 'active' if request.endpoint in ['admin.complaints', 'admin.complaint_detail'] }}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            All Complaints
+          </a>
+          <a href="{{ url_for('admin.analytics') }}" class="nav-item {{ 'active' if request.endpoint == 'admin.analytics' }}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+            Analytics
+          </a>
+          <a href="{{ url_for('admin.automation') }}" class="nav-item {{ 'active' if request.endpoint == 'admin.automation' }}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            Smart Automation
+          </a>
+          <a href="{{ url_for('admin.reports') }}" class="nav-item {{ 'active' if request.endpoint == 'admin.reports' }}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>
+            Reports &amp; PDF
+          </a>
+          <a href="{{ url_for('admin.departments') }}" class="nav-item {{ 'active' if request.endpoint == 'admin.departments' }}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01"/><path d="M9 12v.01"/><path d="M9 15v.01"/></svg>
+            Departments
+          </a>
+          <a href="{{ url_for('admin.users') }}" class="nav-item {{ 'active' if request.endpoint == 'admin.users' }}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            Manage Users
+          </a>
+          <a href="{{ url_for('admin.audit_logs') }}" class="nav-item {{ 'active' if request.endpoint == 'admin.audit_logs' }}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            Audit Logs
+          </a>
+        {% else %}
+          <div class="nav-section-label">{{ current_user.role_label }} Portal</div>
+          {% set dash_url = url_for('complaints.faculty_dashboard') if current_user.role == 'faculty' else url_for('complaints.student_dashboard') %}
+          <a href="{{ dash_url }}" class="nav-item {{ 'active' if request.endpoint in ['complaints.student_dashboard', 'complaints.faculty_dashboard'] }}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+            Dashboard
+          </a>
+          <a href="{{ url_for('complaints.new_complaint') }}" class="nav-item {{ 'active' if request.endpoint == 'complaints.new_complaint' }}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+            Report Problem
+          </a>
+          <a href="{{ url_for('complaints.list_complaints') }}" class="nav-item {{ 'active' if request.endpoint in ['complaints.list_complaints', 'complaints.detail'] }}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            My Complaints
+          </a>
+        {% endif %}
+
+        <div class="nav-section-label">Account</div>
+        <a href="{{ url_for('complaints.notifications') }}" class="nav-item {{ 'active' if request.endpoint == 'complaints.notifications' }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          Notifications
+          {% if unread_notif_count > 0 %}
+            <span class="nav-badge">{{ unread_notif_count }}</span>
+          {% endif %}
+        </a>
+        <a href="{{ url_for('auth.profile') }}" class="nav-item {{ 'active' if request.endpoint == 'auth.profile' }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          Profile Settings
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-user-card">
+          <div class="avatar-circle">{{ current_user.initials }}</div>
+          <div style="min-width:0;flex:1;">
+            <div style="font-size:0.85rem;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ current_user.full_name }}</div>
+            <div style="font-size:0.72rem;color:#94A3B8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ current_user.role_label }}</div>
+          </div>
+          <form action="{{ url_for('auth.logout') }}" method="POST" style="margin:0;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <button type="submit" title="Sign Out" style="background:none;border:none;color:#94A3B8;cursor:pointer;padding:6px;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            </button>
+          </form>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="main-wrapper">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="mobileMenuBtn" type="button" aria-label="Toggle menu">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div class="page-title-bar">
+            <h1>{% block page_heading %}Dashboard{% endblock %}</h1>
+            <div class="page-subtitle">{% block page_subheading %}CampusCare Operations Portal{% endblock %}</div>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <span class="health-pill" title="Campus Operational Health Index">
+            <span class="health-dot"></span>
+            Health {{ campus_health_score }}%
+          </span>
+          <span class="role-pill">{{ current_user.role_label }}</span>
+          <button type="button" class="icon-btn" id="themeToggleBtn" title="Toggle Command Dark / Light Mode" aria-label="Toggle theme">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          </button>
+
+          {% if current_user.role != 'admin' %}
+            <a href="{{ url_for('complaints.new_complaint') }}" class="btn btn-cyan btn-sm">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              New Report
+            </a>
+          {% else %}
+            <a href="{{ url_for('admin.export_complaints_csv') }}" class="btn btn-outline btn-sm">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              Export CSV
+            </a>
+          {% endif %}
+
+          <div class="notif-wrapper">
+            <button type="button" class="icon-btn" id="notifToggleBtn" aria-label="Notifications" aria-expanded="false">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              <span class="notif-dot" id="topbarNotifCount" style="display:{{ 'flex' if unread_notif_count > 0 else 'none' }};">{{ unread_notif_count }}</span>
+            </button>
+            <div class="notif-dropdown" id="notifDropdown">
+              <div class="notif-dropdown-header">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <span>Notifications</span>
+                  {% if unread_notif_count > 0 %}
+                    <span class="badge badge-in-progress" id="dropdownUnreadBadge">{{ unread_notif_count }} new</span>
+                  {% endif %}
+                </div>
+                <div style="display:flex;align-items:center;gap:10px;">
+                  {% if unread_notif_count > 0 %}
+                    <button type="button" id="dropdownMarkAllBtn" class="notif-text-btn">Mark all read</button>
+                  {% endif %}
+                  <a href="{{ url_for('complaints.notifications') }}" style="font-size:0.78rem;font-weight:700;">Center →</a>
+                </div>
+              </div>
+              <div class="notif-dropdown-list" id="notifDropdownList">
+                {% if header_notifications %}
+                  {% for n in header_notifications %}
+                    <div class="notif-drop-card {{ 'unread' if not n.is_read }}" data-notif-id="{{ n.id }}">
+                      <div class="notif-type-icon type-{{ n.notif_type }}">
+                        {% if n.notif_type == 'success' %}
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>
+                        {% elif n.notif_type == 'warning' %}
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/></svg>
+                        {% elif n.notif_type == 'danger' %}
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                        {% elif n.notif_type == 'assigned' %}
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/></svg>
+                        {% else %}
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                        {% endif %}
+                      </div>
+                      <form action="{{ url_for('complaints.mark_notification_read', notif_id=n.id) }}" method="POST" style="flex:1;min-width:0;margin:0;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                        <button type="submit" class="notif-drop-btn">
+                          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                            <span style="font-weight:700;font-size:0.82rem;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ n.title }}</span>
+                            {% if not n.is_read %}<span class="notif-unread-dot"></span>{% endif %}
+                          </div>
+                          <div style="font-size:0.76rem;color:var(--text-secondary);margin-top:2px;line-height:1.38;">{{ n.message|truncate(82) }}</div>
+                          <div style="font-size:0.69rem;color:var(--text-muted);margin-top:4px;">{{ n.created_at|timeago }}</div>
+                        </button>
+                      </form>
+                    </div>
+                  {% endfor %}
+                {% else %}
+                  <div style="padding:26px 18px;text-align:center;color:var(--text-muted);font-size:0.84rem;">
+                    No notifications yet.
+                  </div>
+                {% endif %}
+              </div>
+              <a href="{{ url_for('complaints.notifications') }}" class="notif-dropdown-footer">
+                Open Notification Center
+              </a>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main class="page-content animate-in">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div class="flash-stack">
+              {% for category, message in messages %}
+                <div class="alert alert-{{ category }}">
+                  <span>{{ message }}</span>
+                  <button type="button" data-dismiss-alert style="background:none;border:none;cursor:pointer;font-weight:700;color:inherit;">✕</button>
+                </div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

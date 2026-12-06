@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}Analytics & Reports{% endblock %}
+{% block page_heading %}Advanced Analytics &amp; Insights{% endblock %}
+{% block page_subheading %}Live SQLite telemetry with date-range filtering and weekly/monthly trends{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom:22px;">
+  <form method="GET" action="{{ url_for('admin.analytics') }}" class="filter-bar" style="border-bottom:none;">
+    <div style="font-weight:700;font-size:0.86rem;color:var(--text-primary);">Date Range Filter:</div>
+    <input type="date" name="start_date" value="{{ start_date }}" class="form-control" aria-label="Start Date" />
+    <span style="color:var(--text-muted);">to</span>
+    <input type="date" name="end_date" value="{{ end_date }}" class="form-control" aria-label="End Date" />
+    <button type="submit" class="btn btn-primary btn-sm">Apply Range</button>
+    {% if start_date or end_date %}
+      <a href="{{ url_for('admin.analytics') }}" class="btn btn-outline btn-sm">Clear</a>
+    {% endif %}
+    <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;">
+      <a href="{{ url_for('admin.export_pdf_report', report_type='overall') }}" class="btn btn-cyan btn-sm">Export PDF</a>
+      <a href="{{ url_for('admin.export_complaints_csv') }}" class="btn btn-outline btn-sm">Export CSV</a>
+    </div>
+  </form>
+</div>
+
+<div id="analyticsChartsRoot" data-start-date="{{ start_date }}" data-end-date="{{ end_date }}">
+  <div class="stats-grid" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr));">
+    <div class="stat-card">
+      <div>
+        <div class="stat-label">Total Logged</div>
+        <div class="stat-value">{{ summary.total }}</div>
+        <div class="stat-meta">Filtered SQLite records</div>
+      </div>
+      <div class="stat-icon navy">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/></svg>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div>
+        <div class="stat-label">Resolution Rate</div>
+        <div class="stat-value">{{ summary.resolution_rate }}%</div>
+        <div class="stat-meta">{{ summary.resolved }} tickets resolved</div>
+      </div>
+      <div class="stat-icon green">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div>
+        <div class="stat-label">Mean Resolution</div>
+        <div class="stat-value">{{ summary.avg_hours }}<span style="font-size:1rem;">h</span></div>
+        <div class="stat-meta">Across resolved tickets</div>
+      </div>
+      <div class="stat-icon cyan">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div>
+        <div class="stat-label">Overdue SLA</div>
+        <div class="stat-value">{{ summary.overdue }}</div>
+        <div class="stat-meta">{{ summary.critical_open }} high/critical open</div>
+      </div>
+      <div class="stat-icon red">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2-1" style="margin-bottom:22px;">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Complaint Trends (Submitted vs Resolved)</div>
+        <div class="notif-filter-tabs">
+          <button type="button" class="notif-tab active" data-trend-mode="monthly">Monthly</button>
+          <button type="button" class="notif-tab" data-trend-mode="weekly">Weekly</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="chart-box"><canvas id="monthlyTrendChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Pending vs Resolved &amp; Statuses</div>
+      </div>
+      <div class="card-body">
+        <div class="chart-box"><canvas id="statusChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:22px;">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Category-Wise Complaint Statistics</div>
+      </div>
+      <div class="card-body">
+        <div class="chart-box"><canvas id="categoryChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Most Reported Campus Locations</div>
+      </div>
+      <div class="card-body">
+        <div class="chart-box"><canvas id="locationChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:22px;">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Department-Wise Workload &amp; Overdue</div>
+      </div>
+      <div class="card-body">
+        <div class="chart-box"><canvas id="departmentChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Overdue SLA Compliance Breakdown</div>
+      </div>
+      <div class="card-body">
+        <div class="chart-box"><canvas id="overdueChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">Resolution Performance vs SLA Target (Hours)</div>
+        <div style="font-size:0.78rem;color:var(--text-muted);">Comparing actual average turnaround time against each department's SLA hours</div>
+      </div>
+      <a href="{{ url_for('admin.reports') }}" class="btn btn-primary btn-sm">Open Report Center</a>
+    </div>
+    <div class="card-body">
+      <div class="chart-box"><canvas id="resolutionPerfChart"></canvas></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/analytics.js') }}"></script>
+{% endblock %}

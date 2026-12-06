@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import status_badge, priority_badge %}
+
+{% block title %}Smart Automation{% endblock %}
+{% block page_heading %}Smart Automation &amp; Recommendations{% endblock %}
+{% block page_subheading %}Automated category routing, SLA escalation, overdue detection, and faculty reminders{% endblock %}
+
+{% block content %}
+<div class="welcome-banner" style="padding:24px 28px;margin-bottom:22px;">
+  <div>
+    <div class="welcome-chip">Rule-Based Operations Engine</div>
+    <h2 style="color:#FFFFFF;font-size:1.5rem;margin-bottom:5px;">CampusCare Smart Automation</h2>
+    <p style="color:#CBD5E1;margin:0;font-size:0.88rem;max-width:580px;">
+      Detects overdue SLA tickets, recurring category hotspots, and department bottlenecks directly from live SQLite records.
+    </p>
+  </div>
+  <form action="{{ url_for('admin.run_automation') }}" method="POST" style="margin:0;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <button type="submit" class="btn btn-cyan">⚡ Run Escalation &amp; Reminders Now</button>
+  </form>
+</div>
+
+<div class="stats-grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));">
+  <div class="stat-card">
+    <div>
+      <div class="stat-label">Overdue Complaints</div>
+      <div class="stat-value">{{ insights.overdue_complaints|length }}</div>
+      <div class="stat-meta">Past department SLA target</div>
+    </div>
+    <div class="stat-icon red">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div>
+      <div class="stat-label">Unassigned Open</div>
+      <div class="stat-value">{{ insights.unassigned_open|length }}</div>
+      <div class="stat-meta">Eligible for auto-routing</div>
+    </div>
+    <div class="stat-icon amber">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div>
+      <div class="stat-label">Recurring Categories</div>
+      <div class="stat-value">{{ insights.recurring_categories|length }}</div>
+      <div class="stat-meta">Last 30 days pattern</div>
+    </div>
+    <div class="stat-icon violet">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div>
+      <div class="stat-label">Delayed Departments</div>
+      <div class="stat-value">{{ insights.delayed_departments|length }}</div>
+      <div class="stat-meta">Repeated SLA delays</div>
+    </div>
+    <div class="stat-icon cyan">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/></svg>
+    </div>
+  </div>
+</div>
+
+<div class="grid-2" style="margin-bottom:22px;">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Actionable Recommendations</div>
+    </div>
+    <div class="card-body" style="display:grid;gap:12px;">
+      {% for rec in insights.recommendations %}
+        <div class="alert alert-{{ rec.severity }}" style="display:block;margin:0;">
+          <div style="font-weight:800;">{{ rec.title }}</div>
+          <div style="font-size:0.84rem;margin-top:3px;opacity:0.92;">{{ rec.action }}</div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Recurring Categories (Last 30 Days)</div>
+    </div>
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr><th>Category</th><th>30d Volume</th><th>Hotspot Location</th></tr>
+        </thead>
+        <tbody>
+          {% if insights.recurring_categories %}
+            {% for rc in insights.recurring_categories %}
+            <tr>
+              <td><strong>{{ rc.category }}</strong></td>
+              <td><span class="badge prio-high">{{ rc.count }} reports</span></td>
+              <td style="font-size:0.84rem;">{{ rc.hotspot }}</td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr><td colspan="3" style="text-align:center;padding:24px;color:var(--text-muted);">No recurring category spikes detected.</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Overdue Complaints Queue</div>
+    </div>
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr><th>Ticket</th><th>Issue</th><th>Elapsed / SLA</th><th>Priority</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% if insights.overdue_complaints %}
+            {% for c in insights.overdue_complaints %}
+            <tr>
+              <td><a href="{{ url_for('admin.complaint_detail', complaint_id=c.id) }}" class="ticket-id">{{ c.ticket_code }}</a></td>
+              <td><strong style="display:block;">{{ c.title|truncate(36) }}</strong><span style="font-size:0.74rem;color:var(--text-muted);">{{ c.department.name if c.department else 'Unassigned' }}</span></td>
+              <td><span class="badge badge-rejected">{{ c.elapsed_hours }}h / {{ c.sla_target_hours }}h</span></td>
+              <td>{{ priority_badge(c.priority) }}</td>
+              <td><a href="{{ url_for('admin.complaint_detail', complaint_id=c.id) }}" class="btn btn-primary btn-sm">Triage</a></td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr><td colspan="5" style="text-align:center;padding:26px;color:var(--text-muted);">Zero overdue complaints!</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Faculty Assignment &amp; SLA Workload</div>
+    </div>
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr><th>Faculty Member</th><th>Assigned</th><th>Open</th><th>Overdue</th><th>Resolved</th></tr>
+        </thead>
+        <tbody>
+          {% for fs in faculty_stats %}
+          <tr>
+            <td>
+              <strong>{{ fs.faculty.full_name }}</strong>
+              <div style="font-size:0.74rem;color:var(--text-muted);">{{ fs.faculty.department_or_course }}</div>
+            </td>
+            <td>{{ fs.total }}</td>
+            <td>{{ fs.open }}</td>
+            <td>{% if fs.overdue > 0 %}<span class="badge badge-rejected">{{ fs.overdue }}</span>{% else %}0{% endif %}</td>
+            <td><span class="badge badge-resolved">{{ fs.resolved }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

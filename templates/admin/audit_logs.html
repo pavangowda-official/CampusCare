@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Audit Logs{% endblock %}
+{% block page_heading %}Security &amp; Administrative Audit Logs{% endblock %}
+{% block page_subheading %}Immutable trace of administrative triage, automation runs, resets, and exports{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">Recent Audit Events ({{ logs|length }})</div>
+  </div>
+  <form method="GET" action="{{ url_for('admin.audit_logs') }}" class="filter-bar">
+    <input type="text" name="action" value="{{ action_filter }}" class="form-control" placeholder="Filter by action (e.g. TRIAGED, BACKUP, AUTOMATION)..." style="min-width:260px;flex:1;" />
+    <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+    {% if action_filter %}
+      <a href="{{ url_for('admin.audit_logs') }}" class="btn btn-outline btn-sm">Reset</a>
+    {% endif %}
+  </form>
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr><th>Timestamp</th><th>Action</th><th>Actor</th><th>Details</th><th>IP</th></tr>
+      </thead>
+      <tbody>
+        {% if logs %}
+          {% for log in logs %}
+          <tr>
+            <td style="font-size:0.8rem;color:var(--text-muted);white-space:nowrap;">{{ log.created_at|fmt_dt }}</td>
+            <td><span class="ticket-id">{{ log.action }}</span></td>
+            <td>
+              {% if log.actor %}
+                <strong>{{ log.actor.full_name }}</strong>
+                <div style="font-size:0.74rem;color:var(--text-muted);">{{ log.actor.role_label }}</div>
+              {% else %}
+                <span style="color:var(--text-muted);">System</span>
+              {% endif %}
+            </td>
+            <td style="font-size:0.84rem;">{{ log.details or '—' }}</td>
+            <td style="font-size:0.78rem;color:var(--text-muted);">{{ log.ip_address or '—' }}</td>
+          </tr>
+          {% endfor %}
+        {% else %}
+          <tr><td colspan="5" style="text-align:center;padding:34px;color:var(--text-muted);">No audit events recorded yet.</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

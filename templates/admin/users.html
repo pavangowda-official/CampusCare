@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Manage Users{% endblock %}
+{% block page_heading %}User Directory &amp; Access Control{% endblock %}
+{% block page_subheading %}Manage student, faculty, and administrator accounts{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">Registered Accounts ({{ users|length }})</div>
+  </div>
+
+  <form method="GET" action="{{ url_for('admin.users') }}" class="filter-bar">
+    <input type="text" name="q" value="{{ search_q }}" class="form-control" placeholder="Search name, email, campus ID, department..." style="min-width:240px;flex:1;" />
+    <select name="role" class="form-select">
+      <option value="">All Roles</option>
+      <option value="student" {{ 'selected' if role_filter == 'student' }}>Students</option>
+      <option value="faculty" {{ 'selected' if role_filter == 'faculty' }}>Faculty</option>
+      <option value="admin" {{ 'selected' if role_filter == 'admin' }}>Administrators</option>
+    </select>
+    <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+    {% if role_filter or search_q %}
+      <a href="{{ url_for('admin.users') }}" class="btn btn-outline btn-sm">Reset</a>
+    {% endif %}
+  </form>
+
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>User</th>
+          <th>Role</th>
+          <th>Campus ID</th>
+          <th>Department / Program</th>
+          <th>Complaints</th>
+          <th>Status</th>
+          <th>Joined</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <div class="avatar-circle" style="width:32px;height:32px;font-size:0.75rem;">{{ u.initials }}</div>
+              <div>
+                <div style="font-weight:700;color:var(--text-primary);">{{ u.full_name }}</div>
+                <div style="font-size:0.76rem;color:var(--text-muted);">{{ u.email }}</div>
+              </div>
+            </div>
+          </td>
+          <td><span class="role-pill">{{ u.role_label }}</span></td>
+          <td><span class="ticket-id">{{ u.campus_id_number or '—' }}</span></td>
+          <td style="font-size:0.84rem;">{{ u.department_or_course }}</td>
+          <td style="font-weight:700;">{{ u.complaints_count }}</td>
+          <td>
+            {% if u.is_active_account %}
+              <span class="badge badge-resolved">Active</span>
+            {% else %}
+              <span class="badge badge-rejected">Inactive</span>
+            {% endif %}
+          </td>
+          <td style="font-size:0.78rem;color:var(--text-muted);">{{ u.created_at.strftime('%b %d, %Y') }}</td>
+          <td>
+            {% if u.id != current_user.id %}
+              <form method="POST" action="{{ url_for('admin.toggle_user_status', user_id=u.id) }}" style="margin:0;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <button type="submit" class="btn btn-sm {{ 'btn-danger-soft' if u.is_active_account else 'btn-outline' }}">
+                  {{ 'Deactivate' if u.is_active_account else 'Activate' }}
+                </button>
+              </form>
+            {% else %}
+              <span style="font-size:0.76rem;color:var(--text-muted);">Current Session</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

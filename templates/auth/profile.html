@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Profile Settings{% endblock %}
+{% block page_heading %}Profile Settings{% endblock %}
+{% block page_subheading %}Manage your institutional identity and security credentials{% endblock %}
+
+{% block content %}
+<div class="grid-1-2">
+  <div class="card">
+    <div style="height:86px;background:var(--grad-hero);position:relative;"></div>
+    <div class="card-body" style="text-align:center;margin-top:-52px;position:relative;">
+      <div class="avatar-circle" style="width:82px;height:82px;font-size:1.7rem;margin:0 auto 14px;border:4px solid #FFFFFF;border-radius:22px;">{{ current_user.initials }}</div>
+      <h2 style="font-size:1.25rem;">{{ current_user.full_name }}</h2>
+      <p style="color:var(--text-muted);margin:4px 0 12px;font-size:0.86rem;">{{ current_user.email }}</p>
+      <span class="role-pill">{{ current_user.role_label }}</span>
+
+      <div style="margin-top:22px;padding-top:18px;border-top:1px solid var(--border);text-align:left;display:grid;gap:10px;font-size:0.86rem;">
+        <div style="display:flex;justify-content:space-between;">
+          <span style="color:var(--text-muted);">Campus ID</span>
+          <strong>{{ current_user.campus_id_number or '—' }}</strong>
+        </div>
+        <div style="display:flex;justify-content:space-between;">
+          <span style="color:var(--text-muted);">Department</span>
+          <strong>{{ current_user.department_or_course }}</strong>
+        </div>
+        <div style="display:flex;justify-content:space-between;">
+          <span style="color:var(--text-muted);">Member Since</span>
+          <strong>{{ current_user.created_at.strftime('%b %d, %Y') }}</strong>
+        </div>
+      </div>
+
+      {% if current_user.role != 'admin' %}
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:20px;padding-top:16px;border-top:1px solid var(--border);">
+        <div><div style="font-size:1.25rem;font-weight:800;color:var(--navy-900);">{{ user_stats.total }}</div><div style="font-size:0.72rem;color:var(--text-muted);">Submitted</div></div>
+        <div><div style="font-size:1.25rem;font-weight:800;color:var(--cyan-600);">{{ user_stats.active }}</div><div style="font-size:0.72rem;color:var(--text-muted);">Active</div></div>
+        <div><div style="font-size:1.25rem;font-weight:800;color:var(--success);">{{ user_stats.resolved }}</div><div style="font-size:0.72rem;color:var(--text-muted);">Resolved</div></div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Update Profile &amp; Security</div>
+    </div>
+    <div class="card-body">
+      <form method="POST" action="{{ url_for('auth.profile') }}" novalidate>
+        {{ form.hidden_tag() }}
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label" for="full_name">Full Name</label>
+            {{ form.full_name(class="form-control", id="full_name") }}
+            {% for err in form.full_name.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="campus_id_number">Roll No / Employee ID</label>
+            {{ form.campus_id_number(class="form-control", id="campus_id_number") }}
+            {% for err in form.campus_id_number.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="department_or_course">Department / Program</label>
+            {{ form.department_or_course(class="form-control", id="department_or_course") }}
+            {% for err in form.department_or_course.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="phone">Phone Number</label>
+            {{ form.phone(class="form-control", id="phone") }}
+            {% for err in form.phone.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+          </div>
+        </div>
+
+        <hr style="border:none;border-top:1px solid var(--border);margin:14px 0 18px;" />
+        <h3 style="font-size:0.95rem;margin-bottom:12px;">Change Password (Optional)</h3>
+
+        <div class="form-grid">
+          <div class="form-group full-width">
+            <label class="form-label" for="current_password">Current Password</label>
+            {{ form.current_password(class="form-control", id="current_password", placeholder="Required only if changing password") }}
+            {% for err in form.current_password.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="new_password">New Password</label>
+            {{ form.new_password(class="form-control", id="new_password", placeholder="Minimum 8 characters") }}
+            {% for err in form.new_password.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="confirm_new_password">Confirm New Password</label>
+            {{ form.confirm_new_password(class="form-control", id="confirm_new_password") }}
+            {% for err in form.confirm_new_password.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

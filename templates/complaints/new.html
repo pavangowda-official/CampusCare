@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Report a Problem{% endblock %}
+{% block page_heading %}Report Campus Problem{% endblock %}
+{% block page_subheading %}Submit a detailed complaint with photo evidence and smart AI assistance{% endblock %}
+
+{% block content %}
+<div class="grid-2-1">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">New Complaint Submission</div>
+      <span style="font-size:0.78rem;color:var(--text-muted);">Unique Ticket ID generated automatically</span>
+    </div>
+    <div class="card-body">
+      <form method="POST" action="{{ url_for('complaints.new_complaint') }}" enctype="multipart/form-data" id="complaintForm" novalidate>
+        {{ form.hidden_tag() }}
+
+        <div class="form-group">
+          <label class="form-label" for="title">Complaint Title</label>
+          {{ form.title(class="form-control", id="title", placeholder="e.g. Wi-Fi router down in Block B 2nd floor") }}
+          {% for err in form.title.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label" for="category">Category</label>
+            {{ form.category(class="form-select", id="category") }}
+            {% for err in form.category.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="priority">Priority Level</label>
+            {{ form.priority(class="form-select", id="priority") }}
+            {% for err in form.priority.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="location">Campus Building / Location</label>
+          {{ form.location(class="form-select", id="location") }}
+          {% for err in form.location.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="description">Detailed Description</label>
+          {{ form.description(class="form-control", id="description", rows="5", placeholder="Describe the exact room number, symptoms, safety risk, and when the issue started...") }}
+          {% for err in form.description.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+        </div>
+
+        <div id="duplicateWarningBox" class="alert alert-warning" style="display:none;margin-bottom:16px;"></div>
+
+        <div class="form-group">
+          <label class="form-label">Photo or PDF Evidence (Optional · Max 5 MB · PNG, JPG, WEBP, GIF, PDF)</label>
+          <div class="dropzone" id="uploadDropzone">
+            {{ form.image(id="image", style="display:none;", accept=".png,.jpg,.jpeg,.webp,.gif,.pdf") }}
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--cyan-600)" stroke-width="2" style="margin-bottom:6px;"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+            <div style="font-weight:600;color:var(--navy-900);font-size:0.9rem;">Click to upload or drag &amp; drop an image or PDF</div>
+            <div id="selectedFileName" style="font-size:0.78rem;color:var(--text-muted);margin-top:4px;">No file selected</div>
+          </div>
+          {% for err in form.image.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+
+          <div id="imagePreviewWrap" style="display:none;margin-top:12px;">
+            <img id="imagePreview" src="" alt="Preview" style="max-height:200px;border-radius:10px;border:1px solid var(--border);" />
+          </div>
+        </div>
+
+        <div style="display:flex;gap:12px;justify-content:flex-end;margin-top:8px;">
+          <a href="{{ url_for('complaints.list_complaints') }}" class="btn btn-outline">Cancel</a>
+          <button type="submit" class="btn btn-cyan">Submit Complaint</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:18px;">
+    <div class="ai-banner">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <span style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.08em;color:#22D3EE;font-weight:700;">CampusCare Smart Advisor</span>
+        <span style="font-size:0.72rem;background:rgba(34,211,238,0.18);padding:2px 8px;border-radius:999px;color:#22D3EE;">Live</span>
+      </div>
+      <h3 style="color:#fff;font-size:1.05rem;margin-bottom:10px;">AI Category &amp; Priority Assistant</h3>
+      <div id="aiInsightBody">
+        <p style="margin:0;font-size:0.84rem;color:#CBD5E1;">Start typing your complaint title and description to get automatic category, urgency, and duplicate detection insights.</p>
+      </div>
+      <button type="button" id="applyAiSuggestionBtn" class="btn btn-cyan btn-sm" style="display:none;margin-top:12px;">Apply Suggested Category &amp; Priority</button>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Reporting Guidelines</div>
+      </div>
+      <div class="card-body" style="font-size:0.85rem;color:var(--text-secondary);display:grid;gap:10px;">
+        <div><strong>1. Exact Location:</strong> Mention the room number, floor, or nearest landmark inside the building.</div>
+        <div><strong>2. Critical Priority:</strong> Reserve Critical for electrical sparks, flooding, fire hazards, or security emergencies.</div>
+        <div><strong>3. Photo Evidence:</strong> Attaching a clear photo helps maintenance teams bring the right tools on the first visit.</div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

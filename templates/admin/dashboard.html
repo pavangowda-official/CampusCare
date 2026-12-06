@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import status_badge, priority_badge %}
+
+{% block title %}Admin Command Center{% endblock %}
+{% block page_heading %}Administrator Command Center{% endblock %}
+{% block page_subheading %}Campus-wide complaint telemetry, SLA turnaround, and department workload{% endblock %}
+
+{% block content %}
+<div class="welcome-banner">
+  <div>
+    <div class="welcome-chip">Operations Command · {{ stats.resolution_rate }}% Resolution Rate</div>
+    <h2 style="color:#FFFFFF;font-size:1.65rem;margin-bottom:6px;">Campus Operations Overview</h2>
+    <p style="color:#CBD5E1;margin:0;max-width:580px;font-size:0.92rem;">
+      Monitor campus-wide issues, dispatch specialized departments, track SLA compliance, and export executive CSV reports.
+    </p>
+  </div>
+  <div style="display:flex;gap:12px;flex-wrap:wrap;">
+    <a href="{{ url_for('admin.complaints') }}" class="btn btn-cyan">Triage Queue</a>
+    <a href="{{ url_for('admin.automation') }}" class="btn btn-primary">Smart Automation</a>
+    <a href="{{ url_for('admin.reports') }}" class="btn btn-outline" style="background:rgba(255,255,255,0.12);color:#FFFFFF;border-color:rgba(255,255,255,0.28);">PDF &amp; CSV Reports</a>
+  </div>
+</div>
+
+<div class="stats-grid" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr));">
+  <div class="stat-card">
+    <div>
+      <div class="stat-label">Total Complaints</div>
+      <div class="stat-value">{{ stats.total }}</div>
+      <div class="stat-meta">{{ stats.resolution_rate }}% resolution rate</div>
+    </div>
+    <div class="stat-icon navy">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div>
+      <div class="stat-label">Pending Triage</div>
+      <div class="stat-value">{{ stats.pending }}</div>
+      <div class="stat-meta">Needs review</div>
+    </div>
+    <div class="stat-icon amber">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div>
+      <div class="stat-label">In Progress</div>
+      <div class="stat-value">{{ stats.in_progress }}</div>
+      <div class="stat-meta">Dispatched &amp; active</div>
+    </div>
+    <div class="stat-icon cyan">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4"/><path d="M18 12h4"/><path d="M12 18v4"/><path d="M2 12h4"/></svg>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div>
+      <div class="stat-label">Resolved</div>
+      <div class="stat-value">{{ stats.resolved }}</div>
+      <div class="stat-meta">Closed successfully</div>
+    </div>
+    <div class="stat-icon green">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div>
+      <div class="stat-label">Overdue SLA</div>
+      <div class="stat-value">{{ stats.overdue }}</div>
+      <div class="stat-meta"><a href="{{ url_for('admin.complaints', overdue='1') }}" style="font-weight:700;">View overdue →</a></div>
+    </div>
+    <div class="stat-icon red">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div>
+      <div class="stat-label">Avg Resolution Time</div>
+      <div class="stat-value">{{ stats.avg_resolution_hours }}<span style="font-size:1rem;font-weight:700;">h</span></div>
+      <div class="stat-meta">Mean turnaround time</div>
+    </div>
+    <div class="stat-icon violet">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+    </div>
+  </div>
+</div>
+
+<div class="grid-2-1" style="margin-bottom:22px;" id="analyticsChartsRoot">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">Monthly Submission vs Resolution Trend</div>
+        <div style="font-size:0.78rem;color:var(--text-muted);">Live SQLite complaint velocity</div>
+      </div>
+      <a href="{{ url_for('admin.analytics') }}" class="btn btn-outline btn-sm">Full Analytics →</a>
+    </div>
+    <div class="card-body">
+      <div style="height:250px;position:relative;"><canvas id="monthlyTrendChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Status Breakdown</div>
+    </div>
+    <div class="card-body">
+      <div style="height:250px;position:relative;"><canvas id="statusChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div class="grid-2-1">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">Priority Action Queue</div>
+        <div style="font-size:0.78rem;color:var(--text-muted);">Open complaints ordered by urgency</div>
+      </div>
+      <a href="{{ url_for('admin.complaints') }}" class="btn btn-outline btn-sm">Manage All</a>
+    </div>
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Ticket</th>
+            <th>Complaint &amp; Reporter</th>
+            <th>Priority</th>
+            <th>Status</th>
+            <th>Department</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if priority_queue %}
+            {% for c in priority_queue %}
+            <tr>
+              <td><a href="{{ url_for('admin.complaint_detail', complaint_id=c.id) }}" class="ticket-id">{{ c.ticket_code }}</a></td>
+              <td>
+                <a href="{{ url_for('admin.complaint_detail', complaint_id=c.id) }}" style="font-weight:700;color:var(--text-primary);display:block;">{{ c.title|truncate(46) }}</a>
+                <span style="font-size:0.76rem;color:var(--text-muted);">{{ c.reporter.full_name }} ({{ c.reporter.role_label }}) · {{ c.location }}</span>
+              </td>
+              <td>{{ priority_badge(c.priority) }}</td>
+              <td>{{ status_badge(c.status) }}</td>
+              <td style="font-size:0.82rem;">{{ c.department.code if c.department else 'Unassigned' }}</td>
+              <td><a href="{{ url_for('admin.complaint_detail', complaint_id=c.id) }}" class="btn btn-primary btn-sm">Triage</a></td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td colspan="6" style="text-align:center;padding:32px;color:var(--text-muted);">All open complaints have been cleared!</td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card" style="align-self:start;">
+    <div class="card-header">
+      <div class="card-title">Department Workload</div>
+      <a href="{{ url_for('admin.departments') }}" style="font-size:0.8rem;font-weight:700;">Manage</a>
+    </div>
+    <div class="card-body" style="display:grid;gap:14px;">
+      {% for item in dept_workload %}
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:0.84rem;margin-bottom:5px;">
+            <strong style="color:var(--text-primary);">{{ item.department.name }}</strong>
+            <span style="color:var(--text-muted);">{{ item.active }} open / {{ item.resolved }} done</span>
+          </div>
+          {% set pct = ((item.resolved / item.total) * 100)|round|int if item.total > 0 else 100 %}
+          <div style="height:9px;background:rgba(148,163,184,0.22);border-radius:999px;overflow:hidden;">
+            <div style="height:100%;width:{{ pct }}%;background:linear-gradient(90deg, #4F46E5, #06B6D4);border-radius:999px;"></div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/analytics.js') }}"></script>
+{% endblock %}

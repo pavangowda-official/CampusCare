@@ -1,0 +1,411 @@
+import json
+import secrets
+import urllib.error
+import urllib.parse
+import urllib.request
+from urllib.parse import urlparse
+
+from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
+from flask_login import current_user, login_required, login_user, logout_user
+from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
+
+from forms import ForgotPasswordForm, LoginForm, ProfileForm, RegisterForm, ResetPasswordForm
+from models import Complaint, Department, User, record_audit
+from utils.decorators import dashboard_route_for_role
+
+auth_bp = Blueprint("auth", __name__)
+
+
+def _is_safe_next_url(target: str) -> bool:
+    if not target:
+        return False
+    parsed = urlparse(target)
+    return parsed.scheme == "" and parsed.netloc == "" and target.startswith("/")
+
+
+@auth_bp.route("/")
+def index():
+    if current_user.is_authenticated:
+        return redirect(url_for(dashboard_route_for_role(current_user.role)))
+
+    total_complaints = Complaint.count_all()
+    resolved_count = Complaint.count_resolved()
+    dept_count = Department.count_all()
+    return render_template(
+        "landing.html",
+        total_complaints=total_complaints,
+        resolved_count=resolved_count,
+        dept_count=dept_count,
+    )
+
+
+@auth_bp.route("/login", methods=["GET", "POST"])
+def login():
+    if current_user.is_authenticated:
+        return redirect(url_for(dashboard_route_for_role(current_user.role)))
+
+    form = LoginForm()
+    selected_portal = request.args.get("portal", "student")
+    if selected_portal not in ("student", "faculty", "admin"):
+        selected_portal = "student"
+
+    if form.validate_on_submit():
+        email = form.email.data.strip().lower()
+        user = User.get_by_email(email)
+
+        if user is None or not user.check_password(form.password.data):
+            flash("Invalid email address or password.", "danger")
+            return render_template("auth/login.html", form=form, selected_portal=selected_portal), 401
+
+        if not user.is_active_account:
+            flash("Your account has been deactivated. Contact Campus Administration.", "danger")
+            return render_template("auth/login.html", form=form, selected_portal=selected_portal), 403
+
+        login_user(user, remember=form.remember.data)
+        flash(f"Welcome back, {user.full_name}!", "success")
+
+        next_url = request.args.get("next")
+        if _is_safe_next_url(next_url):
+            return redirect(next_url)
+        return redirect(url_for(dashboard_route_for_role(user.role)))
+
+    return render_template("auth/login.html", form=form, selected_portal=selected_portal)
+
+
+@auth_bp.route("/register", methods=["GET", "POST"])
+def register():
+    if current_user.is_authenticated:
+        return redirect(url_for(dashboard_route_for_role(current_user.role)))
+
+    form = RegisterForm()
+    default_role = request.args.get("role", "student")
+    if request.method == "GET" and default_role in ("student", "faculty"):
+        form.role.data = default_role
+
+    if form.validate_on_submit():
+        role = form.role.data
+        if role not in ("student", "faculty"):
+            flash("Invalid role selected for self-registration.", "danger")
+            return render_template("auth/register.html", form=form), 400
+
+        email = form.email.data.strip().lower()
+        if User.get_by_email(email):
+            form.email.errors.append("An account with this email already exists.")
+            return render_template("auth/register.html", form=form), 400
+
+        user = User(
+            full_name=form.full_name.data.strip(),
+            email=email,
+            role=role,
+            department_or_course=form.department_or_course.data.strip(),
+            campus_id_number=form.campus_id_number.data.strip().upper(),
+            phone=(form.phone.data or "").strip() or None,
+        )
+        user.set_password(form.password.data)
+        user.save()
+
+        login_user(user)
+        flash("Account created successfully! Welcome to CampusCare.", "success")
+        return redirect(url_for(dashboard_route_for_role(user.role)))
+
+    return render_template("auth/register.html", form=form)
+
+
+@auth_bp.route("/logout", methods=["POST"])
+@login_required
+def logout():
+    logout_user()
+    flash("You have been signed out securely.", "info")
+    return redirect(url_for("auth.login"))
+
+
+@auth_bp.route("/profile", methods=["GET", "POST"])
+@login_required
+def profile():
+    form = ProfileForm(obj=current_user)
+    if form.validate_on_submit():
+        current_user.full_name = form.full_name.data.strip()
+        current_user.department_or_course = form.department_or_course.data.strip()
+        current_user.campus_id_number = (form.campus_id_number.data or "").strip().upper() or None
+        current_user.phone = (form.phone.data or "").strip() or None
+
+        if form.new_password.data:
+            if not form.current_password.data or not current_user.check_password(form.current_password.data):
+                form.current_password.errors.append("Current password is incorrect.")
+                return render_template("auth/profile.html", form=form), 400
+            current_user.set_password(form.new_password.data)
+
+        current_user.save()
+        flash("Profile updated successfully.", "success")
+        return redirect(url_for("auth.profile"))
+
+    user_complaints = Complaint.for_user(current_user.id)
+    user_stats = {
+        "total": len(user_complaints),
+        "resolved": sum(1 for c in user_complaints if c.status == "Resolved"),
+        "active": sum(1 for c in user_complaints if c.status in ("Pending", "Acknowledged", "In Progress")),
+    }
+    return render_template("auth/profile.html", form=form, user_stats=user_stats)
+
+
+def _get_reset_serializer() -> URLSafeTimedSerializer:
+    return URLSafeTimedSerializer(current_app.config["SECRET_KEY"], salt="campuscare-pw-reset")
+
+
+@auth_bp.route("/forgot-password", methods=["GET", "POST"])
+def forgot_password():
+    if current_user.is_authenticated:
+        return redirect(url_for(dashboard_route_for_role(current_user.role)))
+
+    form = ForgotPasswordForm()
+    reset_url = None
+    if form.validate_on_submit():
+        email = form.email.data.strip().lower()
+        campus_id = form.campus_id_number.data.strip().upper()
+        user = User.get_by_email(email)
+
+        if user and (user.campus_id_number or "").strip().upper() == campus_id and user.is_active_account:
+            token = _get_reset_serializer().dumps({"uid": user.id, "email": user.email})
+            reset_url = url_for("auth.reset_password", token=token, _external=False)
+            record_audit(
+                user.id,
+                "PASSWORD_RESET_REQUESTED",
+                "user",
+                user.id,
+                f"Verified identity for {user.email}",
+                request.remote_addr,
+            )
+            flash("Identity verified! Use the secure reset link below (valid for 30 minutes).", "success")
+        else:
+            flash("No active account matched that email and Campus ID combination.", "danger")
+
+    return render_template("auth/forgot_password.html", form=form, reset_url=reset_url)
+
+
+@auth_bp.route("/reset-password/<token>", methods=["GET", "POST"])
+def reset_password(token: str):
+    if current_user.is_authenticated:
+        return redirect(url_for(dashboard_route_for_role(current_user.role)))
+
+    serializer = _get_reset_serializer()
+    try:
+        data = serializer.loads(token, max_age=1800)
+    except SignatureExpired:
+        flash("Your password reset link has expired. Please request a new one.", "danger")
+        return redirect(url_for("auth.forgot_password"))
+    except BadSignature:
+        flash("Invalid password reset link.", "danger")
+        return redirect(url_for("auth.forgot_password"))
+
+    user = User.get_by_id(int(data.get("uid", 0)))
+    if user is None or user.email != data.get("email"):
+        flash("Account could not be verified.", "danger")
+        return redirect(url_for("auth.forgot_password"))
+
+    form = ResetPasswordForm()
+    if form.validate_on_submit():
+        user.set_password(form.password.data)
+        user.save()
+        record_audit(
+            user.id,
+            "PASSWORD_RESET_COMPLETED",
+            "user",
+            user.id,
+            f"Password reset completed for {user.email}",
+            request.remote_addr,
+        )
+        flash("Password reset successfully! Please sign in with your new password.", "success")
+        return redirect(url_for("auth.login"))
+
+    return render_template("auth/reset_password.html", form=form, user_email=user.email)
+
+
+def _complete_google_login(email: str, full_name: str, google_sub: str, portal: str, provider_label: str):
+    email_clean = email.strip().lower()
+    user = User.get_by_email(email_clean)
+
+    if user is not None:
+        if not user.is_active_account:
+            flash("Your account has been deactivated. Contact Campus Administration.", "danger")
+            return redirect(url_for("auth.login", portal=portal))
+        if user.role != portal:
+            flash(
+                f"This Google account is registered as {user.role_label}. "
+                f"Please use the Google {user.role_label} Sign-In button instead.",
+                "warning",
+            )
+            return redirect(url_for("auth.login", portal=user.role))
+        if not user.google_sub:
+            user.google_sub = google_sub
+            if user.auth_provider == "local":
+                user.auth_provider = provider_label
+            user.save()
+    else:
+        if portal == "admin":
+            flash(
+                "No administrator account is registered for that Google email. "
+                "Administrator self-provisioning via Google is disabled for security.",
+                "danger",
+            )
+            return redirect(url_for("auth.login", portal="admin"))
+
+        role = "faculty" if portal == "faculty" else "student"
+        user = User(
+            full_name=(full_name or email_clean.split("@")[0]).strip()[:120],
+            email=email_clean,
+            role=role,
+            department_or_course="Faculty Member" if role == "faculty" else "General Studies",
+            campus_id_number=f"G-{secrets.token_hex(3).upper()}",
+            auth_provider=provider_label,
+            google_sub=google_sub,
+        )
+        user.set_password(secrets.token_urlsafe(24))
+        user.save()
+
+    login_user(user, remember=True)
+    record_audit(
+        user.id,
+        "GOOGLE_OAUTH_LOGIN",
+        "user",
+        user.id,
+        f"Signed in via {provider_label} ({user.email})",
+        request.remote_addr,
+    )
+    flash(f"Signed in with Google as {user.full_name} ({user.role_label})!", "success")
+    return redirect(url_for(dashboard_route_for_role(user.role)))
+
+
+@auth_bp.route("/auth/google")
+def google_login():
+    if current_user.is_authenticated:
+        return redirect(url_for(dashboard_route_for_role(current_user.role)))
+
+    portal = request.args.get("portal", "student").strip().lower()
+    if portal not in ("student", "faculty", "admin"):
+        portal = "student"
+
+    client_id = (current_app.config.get("GOOGLE_CLIENT_ID") or "").strip()
+    client_secret = (current_app.config.get("GOOGLE_CLIENT_SECRET") or "").strip()
+
+    if not client_id or not client_secret:
+        return redirect(url_for("auth.google_demo", portal=portal))
+
+    state = secrets.token_urlsafe(24)
+    session["google_oauth_state"] = state
+    session["google_oauth_portal"] = portal
+
+    params = urllib.parse.urlencode({
+        "client_id": client_id,
+        "redirect_uri": url_for("auth.google_callback", _external=True),
+        "response_type": "code",
+        "scope": "openid email profile",
+        "state": state,
+        "prompt": "select_account",
+    })
+    return redirect(f"https://accounts.google.com/o/oauth2/v2/auth?{params}")
+
+
+@auth_bp.route("/auth/google/callback")
+def google_callback():
+    if current_user.is_authenticated:
+        return redirect(url_for(dashboard_route_for_role(current_user.role)))
+
+    expected_state = session.pop("google_oauth_state", None)
+    portal = session.pop("google_oauth_portal", "student")
+    returned_state = request.args.get("state")
+    code = request.args.get("code")
+
+    if request.args.get("error"):
+        flash(f"Google sign-in cancelled: {request.args.get('error')}", "warning")
+        return redirect(url_for("auth.login", portal=portal))
+
+    if not expected_state or expected_state != returned_state or not code:
+        flash("Invalid or expired Google OAuth state. Please try again.", "danger")
+        return redirect(url_for("auth.login", portal=portal))
+
+    client_id = (current_app.config.get("GOOGLE_CLIENT_ID") or "").strip()
+    client_secret = (current_app.config.get("GOOGLE_CLIENT_SECRET") or "").strip()
+
+    try:
+        token_data = urllib.parse.urlencode({
+            "code": code,
+            "client_id": client_id,
+            "client_secret": client_secret,
+            "redirect_uri": url_for("auth.google_callback", _external=True),
+            "grant_type": "authorization_code",
+        }).encode("utf-8")
+
+        token_req = urllib.request.Request(
+            "https://oauth2.googleapis.com/token",
+            data=token_data,
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            method="POST",
+        )
+        with urllib.request.urlopen(token_req, timeout=10) as resp:
+            token_json = json.loads(resp.read().decode("utf-8"))
+
+        access_token = token_json.get("access_token")
+        if not access_token:
+            raise ValueError("Missing access_token")
+
+        info_req = urllib.request.Request(
+            "https://openidconnect.googleapis.com/v1/userinfo",
+            headers={"Authorization": f"Bearer {access_token}"},
+        )
+        with urllib.request.urlopen(info_req, timeout=10) as resp:
+            userinfo = json.loads(resp.read().decode("utf-8"))
+
+        if not userinfo.get("email") or not userinfo.get("email_verified", False):
+            flash("Google account email is missing or unverified.", "danger")
+            return redirect(url_for("auth.login", portal=portal))
+
+        return _complete_google_login(
+            email=userinfo["email"],
+            full_name=userinfo.get("name") or userinfo["email"].split("@")[0],
+            google_sub=userinfo.get("sub") or "",
+            portal=portal,
+            provider_label="google",
+        )
+    except (urllib.error.URLError, ValueError, KeyError):
+        flash("Unable to complete Google OAuth verification. Please try again.", "danger")
+        return redirect(url_for("auth.login", portal=portal))
+
+
+@auth_bp.route("/auth/google/demo", methods=["GET", "POST"])
+def google_demo():
+    if current_user.is_authenticated:
+        return redirect(url_for(dashboard_route_for_role(current_user.role)))
+
+    # If live Google OAuth keys are configured, redirect to real Google OAuth
+    if (current_app.config.get("GOOGLE_CLIENT_ID") or "").strip() and (
+        current_app.config.get("GOOGLE_CLIENT_SECRET") or ""
+    ).strip():
+        return redirect(url_for("auth.google_login", portal=request.args.get("portal", "student")))
+
+    portal = request.args.get("portal", "student").strip().lower()
+    if portal not in ("student", "faculty", "admin"):
+        portal = "student"
+
+    if request.method == "POST":
+        email = (request.form.get("google_email") or "").strip().lower()
+        full_name = (request.form.get("google_name") or "").strip()
+        chosen_portal = (request.form.get("portal") or portal).strip().lower()
+        if chosen_portal not in ("student", "faculty", "admin"):
+            chosen_portal = "student"
+
+        if not email or "@" not in email:
+            flash("Please enter a valid Google email address.", "danger")
+            return redirect(url_for("auth.google_demo", portal=chosen_portal))
+
+        return _complete_google_login(
+            email=email,
+            full_name=full_name or email.split("@")[0].replace(".", " ").title(),
+            google_sub=f"demo-google-{email}",
+            portal=chosen_portal,
+            provider_label="google-preview",
+        )
+
+    demo_accounts = [
+        u for u in User.filter_users(role=portal) if u.is_active_account
+    ]
+    return render_template("auth/google_preview.html", portal=portal, demo_accounts=demo_accounts)
