@@ -79,6 +79,10 @@ def create_app(config_class=None) -> Flask:
             "unread_notif_count": unread_count,
             "header_notifications": recent_notifs,
             "campus_health_score": health_score,
+            "google_oauth_enabled": bool(
+                (app.config.get("GOOGLE_CLIENT_ID") or "").strip()
+                and (app.config.get("GOOGLE_CLIENT_SECRET") or "").strip()
+            ),
         }
 
     @app.template_filter("timeago")
