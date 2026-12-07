@@ -7,9 +7,11 @@ document.addEventListener("DOMContentLoaded", () => {
   if (!root) return;
 
   const toggleBtn = document.getElementById("ccChatToggle");
+  const minimizeBtn = document.getElementById("ccMinimizeChatBtn");
   const closeBtn = document.getElementById("ccCloseChatBtn");
   const clearBtn = document.getElementById("ccClearChatBtn");
   const chatWin = document.getElementById("ccChatWindow");
+  const chatHeader = chatWin?.querySelector(".cc-chat-header");
   const msgList = document.getElementById("ccChatMessages");
   const form = document.getElementById("ccChatForm");
   const input = document.getElementById("ccChatInput");
@@ -44,17 +46,24 @@ document.addEventListener("DOMContentLoaded", () => {
     const welcomeCard = document.createElement("div");
     welcomeCard.className = "fixy-welcome-card";
     welcomeCard.innerHTML = `
-      <div class="fixy-welcome-title">Fixy – Your Smart Campus Assistant</div>
-      <div class="fixy-welcome-sub">Your Campus. Your Problems. Our Solutions.</div>
+      <div class="fixy-welcome-title">Hey! I'm Fixy 👋</div>
+      <div class="fixy-welcome-sub">Your Smart Campus Assistant.</div>
+      <div class="fixy-welcome-lead">How can I help you today?</div>
+      <div class="fixy-welcome-prompts">
+        <button type="button" class="fixy-welcome-btn" data-prompt="How do I report a campus problem?">How do I report a campus problem?</button>
+        <button type="button" class="fixy-welcome-btn" data-prompt="How can I track my complaint?">How can I track my complaint?</button>
+        <button type="button" class="fixy-welcome-btn" data-prompt="Which complaint category should I choose?">Which complaint category should I choose?</button>
+        <button type="button" class="fixy-welcome-btn" data-prompt="How do I upload a photo?">How do I upload a photo?</button>
+        <button type="button" class="fixy-welcome-btn" data-prompt="How do I contact the administrator?">How do I contact the administrator?</button>
+      </div>
     `;
-    msgList.appendChild(welcomeCard);
-
-    appendMessage({
-      sender: "assistant",
-      message:
-        "Hey! I'm Fixy 👋 How can I help you today?\n\nTell me what's broken or ask about reporting steps, ticket statuses, or FAQs.",
-      timestamp: "Online",
+    welcomeCard.querySelectorAll(".fixy-welcome-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const prompt = btn.getAttribute("data-prompt") || "";
+        if (prompt) sendMessage(prompt);
+      });
     });
+    msgList.appendChild(welcomeCard);
   }
 
   function appendMessage(msg) {
@@ -114,6 +123,20 @@ document.addEventListener("DOMContentLoaded", () => {
       bubble.appendChild(meta);
     }
 
+    if (msg.sender === "assistant" && Array.isArray(msg.followups) && msg.followups.length > 0) {
+      const fuWrap = document.createElement("div");
+      fuWrap.className = "cc-followups";
+      msg.followups.forEach((q) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "cc-followup-btn";
+        btn.textContent = q;
+        btn.addEventListener("click", () => sendMessage(q));
+        fuWrap.appendChild(btn);
+      });
+      bubble.appendChild(fuWrap);
+    }
+
     const timeEl = document.createElement("div");
     timeEl.className = "cc-msg-time";
     timeEl.textContent = msg.timestamp || "";
@@ -158,6 +181,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function openChat() {
+    chatWin.classList.remove("minimized");
     chatWin.classList.add("open");
     chatWin.setAttribute("aria-hidden", "false");
     loadHistory();
@@ -165,15 +189,41 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function closeChat() {
-    chatWin.classList.remove("open");
+    chatWin.classList.remove("open", "minimized");
     chatWin.setAttribute("aria-hidden", "true");
   }
 
+  function toggleMinimize() {
+    if (!chatWin.classList.contains("open")) {
+      openChat();
+      return;
+    }
+    const isMin = chatWin.classList.toggle("minimized");
+    if (!isMin) {
+      setTimeout(() => input?.focus(), 120);
+    }
+  }
+
   toggleBtn?.addEventListener("click", () => {
-    if (chatWin.classList.contains("open")) closeChat();
-    else openChat();
+    if (chatWin.classList.contains("open") && !chatWin.classList.contains("minimized")) {
+      closeChat();
+    } else {
+      openChat();
+    }
   });
-  closeBtn?.addEventListener("click", closeChat);
+  minimizeBtn?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    toggleMinimize();
+  });
+  chatHeader?.addEventListener("click", (e) => {
+    if (chatWin.classList.contains("minimized") && !e.target.closest("button")) {
+      chatWin.classList.remove("minimized");
+    }
+  });
+  closeBtn?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    closeChat();
+  });
 
   async function sendMessage(text) {
     const trimmed = text.trim();
@@ -187,6 +237,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     input.value = "";
+    input.style.height = "auto";
     sendBtn.disabled = true;
     showTyping();
 
@@ -227,6 +278,18 @@ document.addEventListener("DOMContentLoaded", () => {
   form?.addEventListener("submit", (e) => {
     e.preventDefault();
     sendMessage(input.value);
+  });
+
+  input?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage(input.value);
+    }
+  });
+
+  input?.addEventListener("input", () => {
+    input.style.height = "auto";
+    input.style.height = `${Math.min(input.scrollHeight, 96)}px`;
   });
 
   document.querySelectorAll("#ccQuickChips .cc-chip").forEach((chip) => {

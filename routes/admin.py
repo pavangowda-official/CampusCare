@@ -169,7 +169,7 @@ def export_complaints_csv():
             c.location,
             c.reporter.full_name if c.reporter else "",
             c.reporter.role if c.reporter else "",
-            c.reporter.email if c.reporter else "",
+            c.reporter.masked_email if c.reporter else "",
             c.department.name if c.department else "Unassigned",
             c.created_at.strftime("%Y-%m-%d %H:%M"),
             c.updated_at.strftime("%Y-%m-%d %H:%M"),
@@ -597,7 +597,7 @@ def toggle_user_status(user_id: int):
         "USER_STATUS_CHANGED",
         "user",
         target.id,
-        f"{target.email} ({target.role}) {state}",
+        f"{target.masked_email} ({target.role}) {state}",
         request.remote_addr,
     )
     flash(f"Account for {target.full_name} has been {state}.", "info")

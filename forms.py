@@ -28,7 +28,12 @@ class LoginForm(FlaskForm):
 class RegisterForm(FlaskForm):
     role = SelectField(
         "Account Role",
-        choices=[("student", "Student"), ("faculty", "Faculty Member")],
+        choices=[
+            ("student", "Student"),
+            ("faculty", "Faculty Member"),
+            ("admin", "Administrator"),
+        ],
+        default="student",
         validators=[DataRequired()],
     )
     full_name = StringField(
@@ -41,15 +46,19 @@ class RegisterForm(FlaskForm):
     )
     campus_id_number = StringField(
         "Roll No / Employee ID",
-        validators=[DataRequired(message="Campus ID / Roll Number is required."), Length(min=3, max=40)],
+        validators=[Optional(), Length(max=40)],
     )
     department_or_course = StringField(
         "Department / Program",
-        validators=[DataRequired(message="Department or course is required."), Length(min=2, max=120)],
+        validators=[Optional(), Length(max=120)],
     )
     phone = StringField(
         "Phone Number",
         validators=[Optional(), Length(max=25)],
+    )
+    admin_invite_code = PasswordField(
+        "Admin Authorization Code",
+        validators=[Optional(), Length(max=128)],
     )
     password = PasswordField(
         "Password",
@@ -65,6 +74,24 @@ class RegisterForm(FlaskForm):
             EqualTo("password", message="Passwords must match."),
         ],
     )
+
+    def validate(self, extra_validators=None):
+        ok = super().validate(extra_validators=extra_validators)
+        if self.role.data in ("student", "faculty"):
+            cid = (self.campus_id_number.data or "").strip()
+            dept = (self.department_or_course.data or "").strip()
+            if len(cid) < 3:
+                self.campus_id_number.errors.append("Campus ID / Roll Number must be at least 3 characters.")
+                ok = False
+            if len(dept) < 2:
+                self.department_or_course.errors.append("Department or program is required.")
+                ok = False
+        elif self.role.data == "admin":
+            code = (self.admin_invite_code.data or "").strip()
+            if not code:
+                self.admin_invite_code.errors.append("Admin Authorization Code is required.")
+                ok = False
+        return ok
 
 
 class ProfileForm(FlaskForm):

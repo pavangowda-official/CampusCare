@@ -135,9 +135,14 @@ def find_potential_duplicates(
     category: str = "",
     location: str = "",
     exclude_id: Optional[int] = None,
+    user_id: Optional[int] = None,
     limit: int = 3,
 ) -> List[Dict[str, object]]:
-    """Find active complaints that strongly resemble the given complaint text."""
+    """
+    Find active complaints that strongly resemble the given complaint text.
+    When user_id is provided, restrict the lookup to that user's own complaints
+    so other users' titles and ticket IDs are never exposed.
+    """
     query_tokens = _tokenize(f"{title} {description}")
     if len(query_tokens) < 2:
         return []
@@ -147,6 +152,9 @@ def find_potential_duplicates(
         WHERE status IN ('Pending', 'Acknowledged', 'Assigned', 'In Progress')
     """
     params = []
+    if user_id is not None:
+        sql += " AND user_id = ?"
+        params.append(user_id)
     if exclude_id is not None:
         sql += " AND id != ?"
         params.append(exclude_id)

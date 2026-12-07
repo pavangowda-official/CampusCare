@@ -31,7 +31,7 @@
 
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:20px 0;padding:14px;background:var(--surface-subtle);border-radius:10px;border:1px solid var(--border);font-size:0.85rem;">
           <div><span style="color:var(--text-muted);display:block;font-size:0.74rem;">Reporter</span><strong>{{ complaint.reporter.full_name }} ({{ complaint.reporter.role_label }})</strong></div>
-          <div><span style="color:var(--text-muted);display:block;font-size:0.74rem;">Reporter Email</span><strong>{{ complaint.reporter.email }}</strong></div>
+          <div><span style="color:var(--text-muted);display:block;font-size:0.74rem;">Reporter Contact (Masked)</span><strong>{{ complaint.reporter.masked_email }}</strong><div style="font-size:0.72rem;color:var(--text-muted);">In-app updates protect personal contact</div></div>
           <div><span style="color:var(--text-muted);display:block;font-size:0.74rem;">Category &amp; Building</span><strong>{{ complaint.category }} · {{ complaint.location }}</strong></div>
           <div><span style="color:var(--text-muted);display:block;font-size:0.74rem;">Submitted On</span><strong>{{ complaint.created_at|fmt_dt }}</strong></div>
         </div>

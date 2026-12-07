@@ -42,6 +42,9 @@ class Config:
     # Optional Google OAuth 2.0 credentials (never exposed to client)
     GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
     GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "")
+    ALLOW_GOOGLE_DEMO_LOGIN = os.environ.get("ALLOW_GOOGLE_DEMO_LOGIN", "false").lower() == "true"
+    # Server-side Admin invitation secret (empty = public admin registration disabled)
+    ADMIN_INVITATION_CODE = os.environ.get("CAMPUSCARE_ADMIN_INVITE_CODE", "").strip()
 
     # Upload security settings (images + PDF attachments)
     UPLOAD_FOLDER = os.environ.get(
@@ -61,6 +64,9 @@ class Config:
     SESSION_COOKIE_SAMESITE = "Lax"
     SESSION_COOKIE_SECURE = os.environ.get("SESSION_COOKIE_SECURE", "false").lower() == "true"
     REMEMBER_COOKIE_HTTPONLY = True
+    REMEMBER_COOKIE_SAMESITE = "Lax"
+    REMEMBER_COOKIE_SECURE = SESSION_COOKIE_SECURE
+    REMEMBER_COOKIE_DURATION = timedelta(days=7)
     PERMANENT_SESSION_LIFETIME = timedelta(hours=12)
     WTF_CSRF_ENABLED = True
     WTF_CSRF_TIME_LIMIT = 3600

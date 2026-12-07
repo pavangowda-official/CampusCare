@@ -40,10 +40,13 @@
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:5px;">
-        <button type="button" id="ccClearChatBtn" class="cc-header-btn" title="Clear conversation">
+        <button type="button" id="ccClearChatBtn" class="cc-header-btn" title="Clear conversation" aria-label="Clear conversation">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
         </button>
-        <button type="button" id="ccCloseChatBtn" class="cc-header-btn" title="Close Fixy">
+        <button type="button" id="ccMinimizeChatBtn" class="cc-header-btn" title="Minimize Fixy" aria-label="Minimize Fixy">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+        <button type="button" id="ccCloseChatBtn" class="cc-header-btn" title="Close Fixy" aria-label="Close Fixy">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
@@ -54,24 +57,24 @@
     </div>
 
     <div class="cc-quick-chips" id="ccQuickChips">
-      <button type="button" class="cc-chip" data-prompt="How do I report a campus problem?">How to report?</button>
-      <button type="button" class="cc-chip" data-prompt="Explain all complaint statuses">Statuses</button>
-      <button type="button" class="cc-chip" data-prompt="Check status of my complaints">My tickets</button>
-      <button type="button" class="cc-chip" data-prompt="Ceiling fan is sparking in Hostel Room 204">Analyze sample</button>
-      <button type="button" class="cc-chip" data-prompt="Show CampusCare FAQs">FAQs</button>
+      <button type="button" class="cc-chip" data-prompt="How do I report a campus problem?">Report problem</button>
+      <button type="button" class="cc-chip" data-prompt="How can I track my complaint?">Track complaint</button>
+      <button type="button" class="cc-chip" data-prompt="Which complaint category should I choose?">Categories</button>
+      <button type="button" class="cc-chip" data-prompt="How do I upload a photo?">Upload photo</button>
+      <button type="button" class="cc-chip" data-prompt="How do I contact the administrator?">Contact admin</button>
     </div>
 
     <div class="cc-chat-messages" id="ccChatMessages"></div>
 
     <form class="cc-chat-input-bar" id="ccChatForm">
-      <input
-        type="text"
+      <textarea
         id="ccChatInput"
         class="cc-chat-input"
-        placeholder="Ask Fixy anything about campus issues..."
+        rows="1"
+        placeholder="Ask Fixy... (Enter to send, Shift+Enter for new line)"
         maxlength="1000"
         autocomplete="off"
-      />
+      ></textarea>
       <button type="submit" id="ccSendBtn" class="cc-send-btn" aria-label="Send message to Fixy">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
       </button>

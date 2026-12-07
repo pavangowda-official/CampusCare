@@ -30,8 +30,11 @@ from utils.intelligence import (
 complaints_bp = Blueprint("complaints", __name__)
 
 
-def _build_reporter_dashboard_data(user_id: int):
-    all_user_complaints = Complaint.for_user(user_id)
+def _build_reporter_dashboard_data(user_id: int, role: str = "student"):
+    all_user_complaints = Complaint.for_user(
+        user_id,
+        include_assigned=(role == "faculty"),
+    )
     total = len(all_user_complaints)
     pending = sum(1 for c in all_user_complaints if c.status == "Pending")
     in_progress = sum(1 for c in all_user_complaints if c.status in ("Acknowledged", "Assigned", "In Progress"))
@@ -57,7 +60,7 @@ def _build_reporter_dashboard_data(user_id: int):
 @login_required
 @role_required("student")
 def student_dashboard():
-    data = _build_reporter_dashboard_data(current_user.id)
+    data = _build_reporter_dashboard_data(current_user.id, role="student")
     return render_template("student/dashboard.html", **data)
 
 
@@ -65,7 +68,7 @@ def student_dashboard():
 @login_required
 @role_required("faculty")
 def faculty_dashboard():
-    data = _build_reporter_dashboard_data(current_user.id)
+    data = _build_reporter_dashboard_data(current_user.id, role="faculty")
     return render_template("faculty/dashboard.html", **data)
 
 
@@ -82,6 +85,7 @@ def list_complaints():
         status=status_filter,
         category=category_filter,
         search_q=search_q,
+        include_assigned=(current_user.role == "faculty"),
     )
     return render_template(
         "complaints/list.html",
@@ -332,6 +336,8 @@ def reopen_complaint(complaint_id: int):
 def uploaded_file(filename: str):
     """Serve uploaded complaint photos strictly to the owner, assigned faculty, or an admin."""
     safe_name = os.path.basename(filename)
+    if not filename or "/" in filename or "\\" in filename or safe_name != filename:
+        abort(404)
     complaint = Complaint.get_by_image_filename(safe_name)
     if complaint is None:
         abort(404)
@@ -346,7 +352,9 @@ def uploaded_file(filename: str):
     full_path = os.path.join(upload_dir, safe_name)
     if not os.path.isfile(full_path):
         abort(404)
-    return send_from_directory(upload_dir, safe_name)
+    resp = send_from_directory(upload_dir, safe_name)
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    return resp
 
 
 @complaints_bp.route("/notifications")
@@ -464,5 +472,12 @@ def api_analyze_complaint():
     location = (payload.get("location") or "").strip()
 
     analysis = analyze_complaint_text(title, description)
-    duplicates = find_potential_duplicates(title, description, category=category, location=location)
+    scoped_uid = None if current_user.role == "admin" else current_user.id
+    duplicates = find_potential_duplicates(
+        title,
+        description,
+        category=category,
+        location=location,
+        user_id=scoped_uid,
+    )
     return jsonify({"analysis": analysis, "duplicates": duplicates})

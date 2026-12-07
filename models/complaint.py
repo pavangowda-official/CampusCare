@@ -174,9 +174,21 @@ class Complaint:
         return [cls.from_row(r) for r in rows]
 
     @classmethod
-    def for_user(cls, user_id: int, status: str = "", category: str = "", search_q: str = "", limit: Optional[int] = None) -> List["Complaint"]:
-        sql = "SELECT * FROM complaints WHERE (user_id = ? OR assigned_faculty_id = ?)"
-        params = [user_id, user_id]
+    def for_user(
+        cls,
+        user_id: int,
+        status: str = "",
+        category: str = "",
+        search_q: str = "",
+        limit: Optional[int] = None,
+        include_assigned: bool = True,
+    ) -> List["Complaint"]:
+        if include_assigned:
+            sql = "SELECT * FROM complaints WHERE (user_id = ? OR assigned_faculty_id = ?)"
+            params = [user_id, user_id]
+        else:
+            sql = "SELECT * FROM complaints WHERE user_id = ?"
+            params = [user_id]
         if status:
             sql += " AND status = ?"
             params.append(status)

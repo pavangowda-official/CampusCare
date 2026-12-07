@@ -5,19 +5,20 @@ import urllib.parse
 import urllib.request
 from urllib.parse import urlparse
 
-from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
+from flask import Blueprint, abort, current_app, flash, make_response, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
 from forms import ForgotPasswordForm, LoginForm, ProfileForm, RegisterForm, ResetPasswordForm
-from models import Complaint, Department, User, record_audit
+from models import ChatMessage, Complaint, Department, User, record_audit
+from models.user import mask_email
 from utils.decorators import dashboard_route_for_role
 
 auth_bp = Blueprint("auth", __name__)
 
 
 def _is_safe_next_url(target: str) -> bool:
-    if not target:
+    if not target or target.startswith("//") or target.startswith("/\\"):
         return False
     parsed = urlparse(target)
     return parsed.scheme == "" and parsed.netloc == "" and target.startswith("/")
@@ -61,10 +62,11 @@ def login():
             flash("Your account has been deactivated. Contact Campus Administration.", "danger")
             return render_template("auth/login.html", form=form, selected_portal=selected_portal), 403
 
+        next_url = request.args.get("next")
+        session.clear()
         login_user(user, remember=form.remember.data)
         flash(f"Welcome back, {user.full_name}!", "success")
 
-        next_url = request.args.get("next")
         if _is_safe_next_url(next_url):
             return redirect(next_url)
         return redirect(url_for(dashboard_route_for_role(user.role)))
@@ -77,46 +79,113 @@ def register():
     if current_user.is_authenticated:
         return redirect(url_for(dashboard_route_for_role(current_user.role)))
 
+    configured_admin_code = (current_app.config.get("ADMIN_INVITATION_CODE") or "").strip()
+    admin_signup_enabled = bool(configured_admin_code)
+
     form = RegisterForm()
-    default_role = request.args.get("role", "student")
-    if request.method == "GET" and default_role in ("student", "faculty"):
+    default_role = request.args.get("role", "student").strip().lower()
+    if request.method == "GET" and default_role in ("student", "faculty", "admin"):
         form.role.data = default_role
 
     if form.validate_on_submit():
-        role = form.role.data
-        if role not in ("student", "faculty"):
-            flash("Invalid role selected for self-registration.", "danger")
-            return render_template("auth/register.html", form=form), 400
+        role = (form.role.data or "").strip().lower()
+        if role not in ("student", "faculty", "admin"):
+            flash("Invalid role selected for registration.", "danger")
+            return render_template("auth/register.html", form=form, admin_signup_enabled=admin_signup_enabled), 400
 
         email = form.email.data.strip().lower()
+
+        # Strict server-side authorization check for Administrator account creation
+        if role == "admin":
+            if not admin_signup_enabled:
+                record_audit(
+                    None,
+                    "ADMIN_REG_DISABLED_ATTEMPT",
+                    "user",
+                    None,
+                    f"Blocked admin signup while disabled for {mask_email(email)}",
+                    request.remote_addr,
+                )
+                flash(
+                    "Public Admin registration is disabled because no invitation code is configured. "
+                    "An authorized administrator must create this account.",
+                    "danger",
+                )
+                return render_template("auth/register.html", form=form, admin_signup_enabled=admin_signup_enabled), 403
+
+            submitted_code = (form.admin_invite_code.data or "").strip()
+            if not submitted_code or not secrets.compare_digest(submitted_code, configured_admin_code):
+                record_audit(
+                    None,
+                    "ADMIN_REG_DENIED",
+                    "user",
+                    None,
+                    f"Invalid admin authorization code for {mask_email(email)}",
+                    request.remote_addr,
+                )
+                form.admin_invite_code.errors.append(
+                    "Invalid Admin Authorization Code. Administrator registration denied."
+                )
+                return render_template("auth/register.html", form=form, admin_signup_enabled=admin_signup_enabled), 403
+
         if User.get_by_email(email):
             form.email.errors.append("An account with this email already exists.")
-            return render_template("auth/register.html", form=form), 400
+            return render_template("auth/register.html", form=form, admin_signup_enabled=admin_signup_enabled), 400
+
+        campus_id = (form.campus_id_number.data or "").strip().upper()
+        dept_course = (form.department_or_course.data or "").strip()
+        if role == "admin":
+            campus_id = campus_id or f"ADM-{secrets.token_hex(3).upper()}"
+            dept_course = dept_course or "Campus Administration"
 
         user = User(
             full_name=form.full_name.data.strip(),
             email=email,
             role=role,
-            department_or_course=form.department_or_course.data.strip(),
-            campus_id_number=form.campus_id_number.data.strip().upper(),
+            department_or_course=dept_course,
+            campus_id_number=campus_id,
             phone=(form.phone.data or "").strip() or None,
         )
         user.set_password(form.password.data)
         user.save()
 
+        if role == "admin":
+            record_audit(
+                user.id,
+                "ADMIN_ACCOUNT_CREATED",
+                "user",
+                user.id,
+                f"Authorized admin account created for {user.masked_email}",
+                request.remote_addr,
+            )
+
+        session.clear()
         login_user(user)
         flash("Account created successfully! Welcome to CampusCare.", "success")
         return redirect(url_for(dashboard_route_for_role(user.role)))
 
-    return render_template("auth/register.html", form=form)
+    status_code = 400 if request.method == "POST" and form.errors else 200
+    return render_template(
+        "auth/register.html",
+        form=form,
+        admin_signup_enabled=admin_signup_enabled,
+    ), status_code
 
 
 @auth_bp.route("/logout", methods=["POST"])
 @login_required
 def logout():
+    uid = current_user.id
     logout_user()
+    ChatMessage.clear_for_user(uid)
+    session.clear()
     flash("You have been signed out securely.", "info")
-    return redirect(url_for("auth.login"))
+    resp = make_response(redirect(url_for("auth.login")))
+    session_cookie_name = current_app.config.get("SESSION_COOKIE_NAME", "session")
+    remember_cookie_name = current_app.config.get("REMEMBER_COOKIE_NAME", "remember_token")
+    resp.delete_cookie(session_cookie_name, path="/")
+    resp.delete_cookie(remember_cookie_name, path="/")
+    return resp
 
 
 @auth_bp.route("/profile", methods=["GET", "POST"])
@@ -172,7 +241,7 @@ def forgot_password():
                 "PASSWORD_RESET_REQUESTED",
                 "user",
                 user.id,
-                f"Verified identity for {user.email}",
+                f"Verified identity for {user.masked_email}",
                 request.remote_addr,
             )
             flash("Identity verified! Use the secure reset link below (valid for 30 minutes).", "success")
@@ -211,13 +280,13 @@ def reset_password(token: str):
             "PASSWORD_RESET_COMPLETED",
             "user",
             user.id,
-            f"Password reset completed for {user.email}",
+            f"Password reset completed for {user.masked_email}",
             request.remote_addr,
         )
         flash("Password reset successfully! Please sign in with your new password.", "success")
         return redirect(url_for("auth.login"))
 
-    return render_template("auth/reset_password.html", form=form, user_email=user.email)
+    return render_template("auth/reset_password.html", form=form, user_email=user.masked_email)
 
 
 def _complete_google_login(email: str, full_name: str, google_sub: str, portal: str, provider_label: str):
@@ -262,13 +331,14 @@ def _complete_google_login(email: str, full_name: str, google_sub: str, portal: 
         user.set_password(secrets.token_urlsafe(24))
         user.save()
 
+    session.clear()
     login_user(user, remember=True)
     record_audit(
         user.id,
         "GOOGLE_OAUTH_LOGIN",
         "user",
         user.id,
-        f"Signed in via {provider_label} ({user.email})",
+        f"Signed in via {provider_label} ({user.masked_email})",
         request.remote_addr,
     )
     flash(f"Signed in with Google as {user.full_name} ({user.role_label})!", "success")
@@ -280,6 +350,9 @@ def google_login():
     if current_user.is_authenticated:
         return redirect(url_for(dashboard_route_for_role(current_user.role)))
 
+    if not current_app.config.get("ALLOW_GOOGLE_DEMO_LOGIN"):
+        abort(403)
+
     portal = request.args.get("portal", "student").strip().lower()
     if portal not in ("student", "faculty", "admin"):
         portal = "student"
@@ -288,7 +361,13 @@ def google_login():
     client_secret = (current_app.config.get("GOOGLE_CLIENT_SECRET") or "").strip()
 
     if not client_id or not client_secret:
-        return redirect(url_for("auth.google_demo", portal=portal))
+        if current_app.config.get("ALLOW_GOOGLE_DEMO_LOGIN"):
+            return redirect(url_for("auth.google_demo", portal=portal))
+        flash(
+            "Google OAuth is not configured on this server. Please sign in with your CampusCare email and password.",
+            "info",
+        )
+        return redirect(url_for("auth.login", portal=portal))
 
     state = secrets.token_urlsafe(24)
     session["google_oauth_state"] = state
@@ -382,6 +461,9 @@ def google_demo():
     ).strip():
         return redirect(url_for("auth.google_login", portal=request.args.get("portal", "student")))
 
+    if not current_app.config.get("ALLOW_GOOGLE_DEMO_LOGIN"):
+        abort(403)
+
     portal = request.args.get("portal", "student").strip().lower()
     if portal not in ("student", "faculty", "admin"):
         portal = "student"
@@ -405,7 +487,5 @@ def google_demo():
             provider_label="google-preview",
         )
 
-    demo_accounts = [
-        u for u in User.filter_users(role=portal) if u.is_active_account
-    ]
+    demo_accounts = []
     return render_template("auth/google_preview.html", portal=portal, demo_accounts=demo_accounts)

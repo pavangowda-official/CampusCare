@@ -5,6 +5,32 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from database import dt_to_str, get_db, str_to_dt, utcnow
 
 
+def mask_email(email: Optional[str]) -> str:
+    """Mask an email address so personal local-part characters are not exposed."""
+    raw = (email or "").strip()
+    if "@" not in raw:
+        return "—"
+    local, domain = raw.split("@", 1)
+    if len(local) <= 1:
+        masked_local = "*"
+    elif len(local) == 2:
+        masked_local = f"{local[0]}*"
+    else:
+        masked_local = f"{local[0]}{'*' * min(4, len(local) - 2)}{local[-1]}"
+    return f"{masked_local}@{domain}"
+
+
+def mask_phone(phone: Optional[str]) -> str:
+    """Mask a phone number leaving only the last 4 digits visible."""
+    raw = (phone or "").strip()
+    if not raw:
+        return "—"
+    digits = [ch for ch in raw if ch.isdigit()]
+    if len(digits) <= 4:
+        return "*" * max(4, len(digits))
+    return f"{'*' * (len(digits) - 4)}{''.join(digits[-4:])}"
+
+
 class User(UserMixin):
     def __init__(
         self,
@@ -70,6 +96,14 @@ class User(UserMixin):
     def initials(self) -> str:
         parts = [p[0].upper() for p in self.full_name.strip().split() if p]
         return "".join(parts[:2]) or "CC"
+
+    @property
+    def masked_email(self) -> str:
+        return mask_email(self.email)
+
+    @property
+    def masked_phone(self) -> str:
+        return mask_phone(self.phone)
 
     @property
     def role_label(self) -> str:
