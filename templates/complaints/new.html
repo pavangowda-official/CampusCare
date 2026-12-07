@@ -48,17 +48,70 @@
         <div id="duplicateWarningBox" class="alert alert-warning" style="display:none;margin-bottom:16px;"></div>
 
         <div class="form-group">
-          <label class="form-label">Photo or PDF Evidence (Optional · Max 5 MB · PNG, JPG, WEBP, GIF, PDF)</label>
-          <div class="dropzone" id="uploadDropzone">
-            {{ form.image(id="image", style="display:none;", accept=".png,.jpg,.jpeg,.webp,.gif,.pdf") }}
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--cyan-600)" stroke-width="2" style="margin-bottom:6px;"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-            <div style="font-weight:600;color:var(--navy-900);font-size:0.9rem;">Click to upload or drag &amp; drop an image or PDF</div>
-            <div id="selectedFileName" style="font-size:0.78rem;color:var(--text-muted);margin-top:4px;">No file selected</div>
+          <label class="form-label">Photo or PDF Evidence (Optional · Max 5 MB · JPG, JPEG, PNG, WEBP, GIF, PDF)</label>
+
+          <!-- Primary form input submitted to Flask -->
+          {{ form.image(id="image", style="display:none;", accept=".png,.jpg,.jpeg,.webp,.gif,.pdf") }}
+          <!-- Dedicated mobile camera capture input (triggers WebView isCaptureEnabled=true) -->
+          <input type="file" id="cameraCaptureInput" accept="image/jpeg,image/png,image/webp" capture="environment" style="display:none;" />
+
+          <div class="upload-action-grid">
+            <button type="button" id="takePhotoBtn" class="upload-choice-btn camera">
+              <span class="upload-choice-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+              </span>
+              <span>
+                <strong>Take Photo (Camera)</strong>
+                <small>Capture directly with device camera</small>
+              </span>
+            </button>
+
+            <button type="button" id="chooseGalleryBtn" class="upload-choice-btn gallery">
+              <span class="upload-choice-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+              </span>
+              <span>
+                <strong>Choose from Gallery / Files</strong>
+                <small>Select JPG, PNG, WEBP, or PDF</small>
+              </span>
+            </button>
           </div>
+
+          <div class="dropzone" id="uploadDropzone" style="margin-top:10px;padding:14px;">
+            <div style="font-weight:600;color:var(--text-primary);font-size:0.84rem;">Or drag &amp; drop a file here</div>
+            <div id="selectedFileName" style="font-size:0.78rem;color:var(--text-muted);margin-top:3px;">No file selected</div>
+          </div>
+
+          <div id="clientUploadError" class="form-error" style="display:none;margin-top:8px;"></div>
           {% for err in form.image.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
 
-          <div id="imagePreviewWrap" style="display:none;margin-top:12px;">
-            <img id="imagePreview" src="" alt="Preview" style="max-height:200px;border-radius:10px;border:1px solid var(--border);" />
+          <div id="imagePreviewWrap" class="upload-preview-card" style="display:none;margin-top:14px;">
+            <div id="pdfPreviewBadge" style="display:none;padding:14px;background:var(--surface-subtle);border-radius:10px;font-weight:700;color:var(--indigo-600);">
+              PDF Document Ready for Upload
+            </div>
+            <img id="imagePreview" src="" alt="Selected complaint evidence preview" style="max-height:240px;max-width:100%;border-radius:10px;border:1px solid var(--border);display:none;" />
+            <div class="upload-preview-actions">
+              <button type="button" id="retakePhotoBtn" class="btn btn-cyan btn-sm">Retake Photo</button>
+              <button type="button" id="replaceFileBtn" class="btn btn-outline btn-sm">Replace File</button>
+              <button type="button" id="removeFileBtn" class="btn btn-danger-soft btn-sm">Remove</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Desktop Webcam Capture Modal -->
+        <div id="webcamModal" class="webcam-modal" style="display:none;" aria-hidden="true">
+          <div class="webcam-modal-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+              <h3 style="font-size:1.05rem;">Take Photo with Camera</h3>
+              <button type="button" id="closeWebcamBtn" class="btn btn-outline btn-sm">Close</button>
+            </div>
+            <video id="webcamVideo" autoplay playsinline style="width:100%;max-height:320px;border-radius:12px;background:#060A17;object-fit:cover;"></video>
+            <canvas id="webcamCanvas" style="display:none;"></canvas>
+            <div id="webcamErrorMsg" class="form-error" style="display:none;margin-top:8px;"></div>
+            <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap;">
+              <button type="button" id="webcamFallbackFileBtn" class="btn btn-outline btn-sm">Use File Picker Instead</button>
+              <button type="button" id="captureWebcamBtn" class="btn btn-cyan btn-sm">Capture Photo</button>
+            </div>
           </div>
         </div>
 

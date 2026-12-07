@@ -1716,6 +1716,101 @@ html[data-theme="dark"] .notif-drop-card.unread {
   background: rgba(79, 70, 229, 0.16);
 }
 
+/* ==========================================================================
+   Direct Camera Capture & Gallery/File Upload Controls
+   ========================================================================== */
+.upload-action-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.upload-choice-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 15px;
+  border-radius: 13px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-solid);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all var(--transition);
+  box-shadow: var(--shadow-sm);
+}
+.upload-choice-btn strong {
+  display: block;
+  font-size: 0.88rem;
+  color: var(--text-primary);
+}
+.upload-choice-btn small {
+  display: block;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+.upload-choice-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #FFFFFF;
+  flex-shrink: 0;
+}
+.upload-choice-btn.camera .upload-choice-icon {
+  background: var(--grad-cyan);
+}
+.upload-choice-btn.gallery .upload-choice-icon {
+  background: var(--grad-violet);
+}
+.upload-choice-btn:hover {
+  border-color: var(--indigo-500);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.upload-preview-card {
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+}
+.upload-preview-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.webcam-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(6, 10, 23, 0.75);
+  backdrop-filter: blur(6px);
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+.webcam-modal-card {
+  width: 100%;
+  max-width: 480px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 20px;
+  box-shadow: var(--shadow-lg);
+}
+
+@media (max-width: 640px) {
+  .upload-action-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 700px) {
   .notif-card {
     flex-direction: column;

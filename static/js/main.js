@@ -303,12 +303,183 @@ document.addEventListener("DOMContentLoaded", () => {
       if (prioritySelect) prioritySelect.value = latestSuggestion.suggested_priority;
     });
 
-    // Image upload preview
+    // Camera Capture + Gallery/File Upload Preview, Validation & Retake/Remove
     const fileInput = document.getElementById("image");
+    const cameraInput = document.getElementById("cameraCaptureInput");
+    const takePhotoBtn = document.getElementById("takePhotoBtn");
+    const chooseGalleryBtn = document.getElementById("chooseGalleryBtn");
     const dropzone = document.getElementById("uploadDropzone");
     const previewWrap = document.getElementById("imagePreviewWrap");
     const previewImg = document.getElementById("imagePreview");
+    const pdfBadge = document.getElementById("pdfPreviewBadge");
     const fileNameLabel = document.getElementById("selectedFileName");
+    const uploadErrBox = document.getElementById("clientUploadError");
+    const retakeBtn = document.getElementById("retakePhotoBtn");
+    const replaceBtn = document.getElementById("replaceFileBtn");
+    const removeBtn = document.getElementById("removeFileBtn");
+
+    // Desktop Webcam Modal Elements
+    const webcamModal = document.getElementById("webcamModal");
+    const webcamVideo = document.getElementById("webcamVideo");
+    const webcamCanvas = document.getElementById("webcamCanvas");
+    const webcamErrorMsg = document.getElementById("webcamErrorMsg");
+    const captureWebcamBtn = document.getElementById("captureWebcamBtn");
+    const closeWebcamBtn = document.getElementById("closeWebcamBtn");
+    const webcamFallbackBtn = document.getElementById("webcamFallbackFileBtn");
+
+    let activeStream = null;
+    let lastSourceWasCamera = false;
+    const MAX_BYTES = 5 * 1024 * 1024;
+    const ALLOWED_EXTS = new Set(["png", "jpg", "jpeg", "webp", "gif", "pdf"]);
+
+    function showUploadError(msg) {
+      if (!uploadErrBox) return;
+      uploadErrBox.textContent = msg;
+      uploadErrBox.style.display = msg ? "block" : "none";
+    }
+
+    function clearSelectedFile() {
+      if (fileInput) fileInput.value = "";
+      if (cameraInput) cameraInput.value = "";
+      if (fileNameLabel) fileNameLabel.textContent = "No file selected";
+      if (previewWrap) previewWrap.style.display = "none";
+      if (previewImg) {
+        previewImg.src = "";
+        previewImg.style.display = "none";
+      }
+      if (pdfBadge) pdfBadge.style.display = "none";
+    }
+
+    function handleSelectedFile(file, fromCamera) {
+      showUploadError("");
+      if (!file) return;
+
+      const ext = file.name.includes(".") ? file.name.split(".").pop().toLowerCase() : "";
+      if (!ALLOWED_EXTS.has(ext)) {
+        clearSelectedFile();
+        showUploadError(`Unsupported file '.${ext}'. Allowed formats: JPG, JPEG, PNG, WEBP, GIF, PDF.`);
+        return;
+      }
+      if (file.size > MAX_BYTES) {
+        clearSelectedFile();
+        showUploadError("File exceeds the 5 MB size limit. Please choose or capture a smaller image.");
+        return;
+      }
+
+      lastSourceWasCamera = Boolean(fromCamera);
+      if (retakeBtn) retakeBtn.style.display = lastSourceWasCamera ? "inline-flex" : "none";
+      if (fileNameLabel) {
+        const kb = (file.size / 1024).toFixed(1);
+        fileNameLabel.textContent = `${file.name} (${kb} KB)`;
+      }
+
+      if (ext === "pdf" || file.type === "application/pdf") {
+        if (previewImg) previewImg.style.display = "none";
+        if (pdfBadge) {
+          pdfBadge.textContent = `PDF Ready: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+          pdfBadge.style.display = "block";
+        }
+        if (previewWrap) previewWrap.style.display = "block";
+      } else if (previewWrap && previewImg) {
+        if (pdfBadge) pdfBadge.style.display = "none";
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          previewImg.src = ev.target?.result || "";
+          previewImg.style.display = "block";
+          previewWrap.style.display = "block";
+        };
+        reader.readAsDataURL(file);
+      }
+    }
+
+    function assignFileToFormInput(file) {
+      if (!fileInput || !file) return;
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      fileInput.files = dt.files;
+      handleSelectedFile(file, true);
+    }
+
+    function stopWebcam() {
+      if (activeStream) {
+        activeStream.getTracks().forEach((t) => t.stop());
+        activeStream = null;
+      }
+      if (webcamVideo) webcamVideo.srcObject = null;
+      if (webcamModal) {
+        webcamModal.style.display = "none";
+        webcamModal.setAttribute("aria-hidden", "true");
+      }
+    }
+
+    async function openCameraFlow() {
+      showUploadError("");
+      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      if (isMobile && cameraInput) {
+        cameraInput.click();
+        return;
+      }
+
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia && webcamModal && webcamVideo) {
+        try {
+          if (webcamErrorMsg) webcamErrorMsg.style.display = "none";
+          activeStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: "environment" },
+            audio: false,
+          });
+          webcamVideo.srcObject = activeStream;
+          webcamModal.style.display = "flex";
+          webcamModal.setAttribute("aria-hidden", "false");
+          return;
+        } catch (err) {
+          if (webcamErrorMsg) {
+            webcamErrorMsg.textContent = "Camera unavailable or permission denied. Opening file picker...";
+            webcamErrorMsg.style.display = "block";
+          }
+        }
+      }
+      cameraInput?.click();
+    }
+
+    takePhotoBtn?.addEventListener("click", openCameraFlow);
+    retakeBtn?.addEventListener("click", openCameraFlow);
+    chooseGalleryBtn?.addEventListener("click", () => fileInput?.click());
+    replaceBtn?.addEventListener("click", () => fileInput?.click());
+    removeBtn?.addEventListener("click", () => {
+      showUploadError("");
+      clearSelectedFile();
+    });
+
+    closeWebcamBtn?.addEventListener("click", stopWebcam);
+    webcamFallbackBtn?.addEventListener("click", () => {
+      stopWebcam();
+      fileInput?.click();
+    });
+    captureWebcamBtn?.addEventListener("click", () => {
+      if (!webcamVideo || !webcamCanvas) return;
+      const w = webcamVideo.videoWidth || 1280;
+      const h = webcamVideo.videoHeight || 720;
+      webcamCanvas.width = w;
+      webcamCanvas.height = h;
+      const ctx = webcamCanvas.getContext("2d");
+      ctx.drawImage(webcamVideo, 0, 0, w, h);
+      webcamCanvas.toBlob(
+        (blob) => {
+          stopWebcam();
+          if (!blob) return;
+          const file = new File([blob], `campuscare_capture_${Date.now()}.jpg`, { type: "image/jpeg" });
+          assignFileToFormInput(file);
+        },
+        "image/jpeg",
+        0.9
+      );
+    });
+
+    cameraInput?.addEventListener("change", () => {
+      const file = cameraInput.files?.[0];
+      if (!file) return;
+      assignFileToFormInput(file);
+    });
 
     if (dropzone && fileInput) {
       dropzone.addEventListener("click", () => fileInput.click());
@@ -321,23 +492,17 @@ document.addEventListener("DOMContentLoaded", () => {
         e.preventDefault();
         dropzone.classList.remove("dragover");
         if (e.dataTransfer?.files?.length) {
-          fileInput.files = e.dataTransfer.files;
-          fileInput.dispatchEvent(new Event("change"));
+          const dt = new DataTransfer();
+          dt.items.add(e.dataTransfer.files[0]);
+          fileInput.files = dt.files;
+          handleSelectedFile(fileInput.files[0], false);
         }
       });
 
       fileInput.addEventListener("change", () => {
         const file = fileInput.files?.[0];
         if (!file) return;
-        if (fileNameLabel) fileNameLabel.textContent = `${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
-        if (previewWrap && previewImg && file.type.startsWith("image/")) {
-          const reader = new FileReader();
-          reader.onload = (ev) => {
-            previewImg.src = ev.target?.result || "";
-            previewWrap.style.display = "block";
-          };
-          reader.readAsDataURL(file);
-        }
+        handleSelectedFile(file, false);
       });
     }
   }
