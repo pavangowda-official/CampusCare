@@ -80,7 +80,10 @@
       <div id="aiInsightBody">
         <p style="margin:0;font-size:0.84rem;color:#CBD5E1;">Start typing your complaint title and description to get automatic category, urgency, and duplicate detection insights.</p>
       </div>
-      <button type="button" id="applyAiSuggestionBtn" class="btn btn-cyan btn-sm" style="display:none;margin-top:12px;">Apply Suggested Category &amp; Priority</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+        <button type="button" id="applyAiSuggestionBtn" class="btn btn-cyan btn-sm" style="display:none;">Apply Suggested Category &amp; Priority</button>
+        <button type="button" onclick="document.getElementById('ccChatToggle')?.click()" class="btn btn-outline btn-sm" style="background:rgba(255,255,255,0.1);color:#fff;border-color:rgba(167,139,250,0.45);">Ask Fixy Bot</button>
+      </div>
     </div>
 
     <div class="card">
@@ -95,4 +98,10 @@
     </div>
   </div>
 </div>
+
+{% include "components/ai_chatbot.html" %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/assistant.js') }}"></script>
 {% endblock %}

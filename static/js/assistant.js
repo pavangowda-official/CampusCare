@@ -81,11 +81,36 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const meta = document.createElement("div");
       meta.className = "cc-msg-suggestions";
+      const onComplaintForm = Boolean(document.getElementById("complaintForm"));
       meta.innerHTML = `
         <span class="cc-pill">Category: ${formatBotText(cat)}</span>
         <span class="cc-pill">Priority: ${formatBotText(prio)}</span>
-        <a href="${prefillUrl}" class="cc-prefill-link">Prefill Report Form →</a>
+        <a href="${prefillUrl}" class="cc-prefill-link">${onComplaintForm ? "Apply to This Form →" : "Prefill Report Form →"}</a>
       `;
+      if (onComplaintForm) {
+        const linkEl = meta.querySelector(".cc-prefill-link");
+        linkEl?.addEventListener("click", (e) => {
+          e.preventDefault();
+          const catEl = document.getElementById("category");
+          const prioEl = document.getElementById("priority");
+          const titleEl = document.getElementById("title");
+          const descEl = document.getElementById("description");
+          if (catEl) {
+            catEl.value = cat;
+            catEl.dispatchEvent(new Event("change"));
+          }
+          if (prioEl) prioEl.value = prio;
+          if (titleEl && !titleEl.value.trim() && prefillTitle) {
+            titleEl.value = prefillTitle;
+            titleEl.dispatchEvent(new Event("input"));
+          }
+          if (descEl && !descEl.value.trim() && lastUserPrompt) {
+            descEl.value = lastUserPrompt;
+            descEl.dispatchEvent(new Event("input"));
+          }
+          linkEl.textContent = "Applied to Form ✓";
+        });
+      }
       bubble.appendChild(meta);
     }
 
