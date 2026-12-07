@@ -40,8 +40,9 @@ class Config:
     AI_MODEL = os.environ.get("CAMPUSCARE_AI_MODEL", "gpt-4o-mini")
 
     # Optional Google OAuth 2.0 credentials (never exposed to client)
-    GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
-    GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "")
+    GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+    GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
+    GOOGLE_REDIRECT_URI = os.environ.get("GOOGLE_REDIRECT_URI", "").strip()
     ALLOW_GOOGLE_DEMO_LOGIN = os.environ.get("ALLOW_GOOGLE_DEMO_LOGIN", "false").lower() == "true"
     # Server-side Admin invitation secret (empty = public admin registration disabled)
     ADMIN_INVITATION_CODE = os.environ.get("CAMPUSCARE_ADMIN_INVITE_CODE", "").strip()

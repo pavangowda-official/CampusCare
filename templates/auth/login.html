@@ -68,7 +68,7 @@
           {% endif %}
         {% endwith %}
 
-        <form method="POST" action="{{ url_for('auth.login') }}" novalidate>
+        <form method="POST" action="{{ url_for('auth.login', next=request.args.get('next')) }}" novalidate>
           {{ form.hidden_tag() }}
           <div class="form-group">
             <label class="form-label" for="email">Campus Email</label>

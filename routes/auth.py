@@ -289,7 +289,30 @@ def reset_password(token: str):
     return render_template("auth/reset_password.html", form=form, user_email=user.masked_email)
 
 
-def _complete_google_login(email: str, full_name: str, google_sub: str, portal: str, provider_label: str):
+def _google_redirect_uri() -> str:
+    """Build exact OAuth callback URI, enforcing HTTPS behind Render/reverse proxies."""
+    explicit_uri = (current_app.config.get("GOOGLE_REDIRECT_URI") or "").strip()
+    if explicit_uri:
+        return explicit_uri
+
+    is_https = (
+        current_app.config.get("PREFERRED_URL_SCHEME") == "https"
+        or request.is_secure
+        or request.headers.get("X-Forwarded-Proto", "").split(",")[0].strip().lower() == "https"
+    )
+    if is_https:
+        return url_for("auth.google_callback", _external=True, _scheme="https")
+    return url_for("auth.google_callback", _external=True)
+
+
+def _complete_google_login(
+    email: str,
+    full_name: str,
+    google_sub: str,
+    portal: str,
+    provider_label: str,
+    next_url: str = "",
+):
     email_clean = email.strip().lower()
     user = User.get_by_email(email_clean)
 
@@ -297,13 +320,6 @@ def _complete_google_login(email: str, full_name: str, google_sub: str, portal: 
         if not user.is_active_account:
             flash("Your account has been deactivated. Contact Campus Administration.", "danger")
             return redirect(url_for("auth.login", portal=portal))
-        if user.role != portal:
-            flash(
-                f"This Google account is registered as {user.role_label}. "
-                f"Please use the Google {user.role_label} Sign-In button instead.",
-                "warning",
-            )
-            return redirect(url_for("auth.login", portal=user.role))
         if not user.google_sub:
             user.google_sub = google_sub
             if user.auth_provider == "local":
@@ -313,17 +329,17 @@ def _complete_google_login(email: str, full_name: str, google_sub: str, portal: 
         if portal == "admin":
             flash(
                 "No administrator account is registered for that Google email. "
-                "Administrator self-provisioning via Google is disabled for security.",
+                "Administrator privileges are never granted automatically via Google Sign-In.",
                 "danger",
             )
             return redirect(url_for("auth.login", portal="admin"))
 
-        role = "faculty" if portal == "faculty" else "student"
+        # New Google users always register as normal student accounts (never Admin)
         user = User(
             full_name=(full_name or email_clean.split("@")[0]).strip()[:120],
             email=email_clean,
-            role=role,
-            department_or_course="Faculty Member" if role == "faculty" else "General Studies",
+            role="student",
+            department_or_course="General Studies",
             campus_id_number=f"G-{secrets.token_hex(3).upper()}",
             auth_provider=provider_label,
             google_sub=google_sub,
@@ -342,6 +358,8 @@ def _complete_google_login(email: str, full_name: str, google_sub: str, portal: 
         request.remote_addr,
     )
     flash(f"Signed in with Google as {user.full_name} ({user.role_label})!", "success")
+    if _is_safe_next_url(next_url):
+        return redirect(next_url)
     return redirect(url_for(dashboard_route_for_role(user.role)))
 
 
@@ -349,9 +367,6 @@ def _complete_google_login(email: str, full_name: str, google_sub: str, portal: 
 def google_login():
     if current_user.is_authenticated:
         return redirect(url_for(dashboard_route_for_role(current_user.role)))
-
-    if not current_app.config.get("ALLOW_GOOGLE_DEMO_LOGIN"):
-        abort(403)
 
     portal = request.args.get("portal", "student").strip().lower()
     if portal not in ("student", "faculty", "admin"):
@@ -364,18 +379,22 @@ def google_login():
         if current_app.config.get("ALLOW_GOOGLE_DEMO_LOGIN"):
             return redirect(url_for("auth.google_demo", portal=portal))
         flash(
-            "Google OAuth is not configured on this server. Please sign in with your CampusCare email and password.",
-            "info",
+            "Google Sign-In is not configured on this server yet (missing GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET). "
+            "Please sign in with your CampusCare email and password.",
+            "warning",
         )
         return redirect(url_for("auth.login", portal=portal))
 
     state = secrets.token_urlsafe(24)
     session["google_oauth_state"] = state
     session["google_oauth_portal"] = portal
+    next_url = request.args.get("next", "")
+    if _is_safe_next_url(next_url):
+        session["google_oauth_next"] = next_url
 
     params = urllib.parse.urlencode({
         "client_id": client_id,
-        "redirect_uri": url_for("auth.google_callback", _external=True),
+        "redirect_uri": _google_redirect_uri(),
         "response_type": "code",
         "scope": "openid email profile",
         "state": state,
@@ -391,26 +410,39 @@ def google_callback():
 
     expected_state = session.pop("google_oauth_state", None)
     portal = session.pop("google_oauth_portal", "student")
+    next_url = session.pop("google_oauth_next", "")
     returned_state = request.args.get("state")
     code = request.args.get("code")
 
-    if request.args.get("error"):
-        flash(f"Google sign-in cancelled: {request.args.get('error')}", "warning")
+    oauth_error = request.args.get("error")
+    if oauth_error:
+        current_app.logger.warning("Google OAuth callback returned error=%s", oauth_error)
+        if oauth_error == "access_denied":
+            flash(
+                "Google Sign-In returned access_denied. If the Google OAuth app is in Testing mode, "
+                "ensure your Gmail is added under Test Users in Google Cloud Console, or try email/password login.",
+                "warning",
+            )
+        else:
+            flash(f"Google sign-in could not be completed ({oauth_error}).", "warning")
         return redirect(url_for("auth.login", portal=portal))
 
-    if not expected_state or expected_state != returned_state or not code:
-        flash("Invalid or expired Google OAuth state. Please try again.", "danger")
+    if not expected_state or not returned_state or not secrets.compare_digest(expected_state, returned_state) or not code:
+        flash("Invalid or expired Google OAuth session state. Please try signing in again.", "danger")
         return redirect(url_for("auth.login", portal=portal))
 
     client_id = (current_app.config.get("GOOGLE_CLIENT_ID") or "").strip()
     client_secret = (current_app.config.get("GOOGLE_CLIENT_SECRET") or "").strip()
+    if not client_id or not client_secret:
+        flash("Google OAuth credentials are missing on the server.", "danger")
+        return redirect(url_for("auth.login", portal=portal))
 
     try:
         token_data = urllib.parse.urlencode({
             "code": code,
             "client_id": client_id,
             "client_secret": client_secret,
-            "redirect_uri": url_for("auth.google_callback", _external=True),
+            "redirect_uri": _google_redirect_uri(),
             "grant_type": "authorization_code",
         }).encode("utf-8")
 
@@ -425,7 +457,7 @@ def google_callback():
 
         access_token = token_json.get("access_token")
         if not access_token:
-            raise ValueError("Missing access_token")
+            raise ValueError("Missing access_token in Google OAuth token response")
 
         info_req = urllib.request.Request(
             "https://openidconnect.googleapis.com/v1/userinfo",
@@ -435,7 +467,7 @@ def google_callback():
             userinfo = json.loads(resp.read().decode("utf-8"))
 
         if not userinfo.get("email") or not userinfo.get("email_verified", False):
-            flash("Google account email is missing or unverified.", "danger")
+            flash("Google account email is missing or not verified by Google.", "danger")
             return redirect(url_for("auth.login", portal=portal))
 
         return _complete_google_login(
@@ -444,8 +476,24 @@ def google_callback():
             google_sub=userinfo.get("sub") or "",
             portal=portal,
             provider_label="google",
+            next_url=next_url,
         )
-    except (urllib.error.URLError, ValueError, KeyError):
+    except urllib.error.HTTPError as exc:
+        err_code = "oauth_http_error"
+        try:
+            err_body = json.loads(exc.read().decode("utf-8"))
+            err_code = err_body.get("error") or err_code
+        except Exception:
+            pass
+        current_app.logger.warning("Google OAuth token/userinfo HTTP %s (%s)", exc.code, err_code)
+        flash(
+            f"Google authentication failed ({err_code}). Verify GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, "
+            "and that your Authorized Redirect URI matches https://<domain>/auth/google/callback.",
+            "danger",
+        )
+        return redirect(url_for("auth.login", portal=portal))
+    except (urllib.error.URLError, ValueError, KeyError) as exc:
+        current_app.logger.warning("Google OAuth verification failed: %s", type(exc).__name__)
         flash("Unable to complete Google OAuth verification. Please try again.", "danger")
         return redirect(url_for("auth.login", portal=portal))
 
